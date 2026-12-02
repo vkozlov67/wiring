@@ -392,9 +392,6 @@ import { initRegistrationAnalytics } from "./registration-analytics";
         state.view === "matches" || state.view === "chat" || (state.view === "person" && (from === "matches" || from === "chat")),
       ],
     ];
-    if (state.blogEnabled !== false) {
-      items.push(["blog", tr("Блог"), ICONS.book, state.view === "blog" || (state.view === "person" && from === "blog")]);
-    }
     if (state.user?.jev_feed_beta && state.user?.jev_feed_enabled) {
       items.splice(2, 0, ["recommendations", tr("Для тебя"), ICONS.heart, state.view === "recommendations" || (state.view === "person" && from === "recommendations")]);
     }
@@ -507,7 +504,7 @@ import { initRegistrationAnalytics } from "./registration-analytics";
     }
     if (state.view !== "person" || state.person?.id !== targetId) return;
     state.person = null;
-    state.view = state.personFrom === "likes" ? "likes" : state.personFrom === "archive" ? "archive" : state.personFrom === "recommendations" ? "recommendations" : state.personFrom === "blog" ? "blog" : "deck";
+    state.view = state.personFrom === "likes" ? "likes" : state.personFrom === "archive" ? "archive" : state.personFrom === "recommendations" ? "recommendations" : "deck";
     const destination = state.view;
     if (destination === "likes") state.likes = state.likes.filter(candidate => candidate.id !== targetId);
     render();
@@ -933,7 +930,7 @@ import { initRegistrationAnalytics } from "./registration-analytics";
       render();
       return;
     }
-    if (next === "blog" && state.blogEnabled === false) next = "home";
+    if (next === "blog") next = "profile";
     if (!state.user && ["recommendations", "profile", "edit-profile", "consents", "person", "chat", "delete-account", "plus", "notifications", "archive", "blog"].includes(next)) {
       let pending = hrefFor(next);
       if (BASE && pending.startsWith(BASE)) pending = pending.slice(BASE.length) || "/";
@@ -1339,12 +1336,8 @@ import { initRegistrationAnalytics } from "./registration-analytics";
       return;
     }
     else if (state.view === "blog") {
-      if (state.blogEnabled === false) {
-        state.view = "home";
-        render();
-        return;
-      }
-      void renderBlogFeature();
+      state.view = state.user ? "profile" : "home";
+      render();
       return;
     }
     else if (state.view === "home") {

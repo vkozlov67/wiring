@@ -2342,5 +2342,10 @@
   "Написать в микроблог": "Write in the microblog",
   "Люди видят вкладку «Блог» и записи.": "People can see the Blog tab and posts.",
   "Вкладка и записи скрыты.": "The tab and posts are hidden.",
-  "Переключатель заработает после миграции настроек.": "The switch starts working after the settings migration."
+  "Переключатель заработает после миграции настроек.": "The switch starts working after the settings migration.",
+  "Стена": "Wall",
+  "На стене пока пусто.": "Nothing on the wall yet.",
+  "Запись исчезнет со стены.": "This post will leave the wall.",
+  "Люди видят стену на анкете. Отдельной ленты нет.": "People see the wall on a profile. There is no separate feed.",
+  "Стена на анкетах скрыта.": "Profile walls are hidden."
 }

@@ -1,5 +1,5 @@
 import { tr } from "@/lib/i18n";
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import type { JSX } from "preact";
 import { AppHeader, Button, Modal, ProfileMenu, TagHints } from "@/components/ui";
 import { hintForTag, labelForTag, splitCatalogTags } from "@/lib/catalog-tags";
@@ -8,9 +8,9 @@ import { openToIntentsLine } from "@/lib/open-to-intents";
 import { usePhotoSwipe } from "@/lib/usePhotoSwipe";
 import { getErrorMessage } from "@/lib/get-error-message";
 import { profileMenuAvatarUrl } from "@/lib/profile-photo";
-import { postedAt } from "@/lib/posted-at";
 import type { PersonHostBridge, PersonProfile } from "./types";
 import styles from "./PersonScreen.module.css";
+import { Wall } from "./Wall";
 
 const photoUrl = (basePath: string, photo: unknown, name = "?") => {
   let value = photo;
@@ -92,23 +92,10 @@ export function PersonScreen({ host }: { host: PersonHostBridge }) {
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState(host.catalog.report_reasons?.[0]?.id || "");
   const [reportDetails, setReportDetails] = useState("");
-  const [notes, setNotes] = useState<Array<{ id: number; body: string; created_at: number }>>([]);
   const photoAspect = 3 / 4;
-  useEffect(() => {
-    if (!blogOn) {
-      setNotes([]);
-      return undefined;
-    }
-    const controller = new AbortController();
-    host.api(`/api/posts?author=${person.id}`, { signal: controller.signal })
-      .then((data: { posts?: Array<{ id: number; body: string; created_at: number }> }) => {
-        if (!controller.signal.aborted) setNotes((data.posts || []).slice(0, 3));
-      })
-      .catch(() => { if (!controller.signal.aborted) setNotes([]); });
-    return () => controller.abort();
-  }, [blogOn, host, person.id]);
+  const canWrite = isSelf && !host.user?.guest && !host.user?.needs_profile;
 
-  const backView = host.ownPreview ? "home" : host.personFrom === "likes" ? "likes" : host.personFrom === "archive" ? "archive" : host.personFrom === "recommendations" ? "recommendations" : host.personFrom === "blog" ? (blogOn ? "blog" : "home") : host.personFrom === "matches" || host.personFrom === "chat" ? "matches" : "deck";
+  const backView = host.ownPreview ? "home" : host.personFrom === "likes" ? "likes" : host.personFrom === "archive" ? "archive" : host.personFrom === "recommendations" ? "recommendations" : host.personFrom === "matches" || host.personFrom === "chat" ? "matches" : "deck";
   const go = (view: string, params?: Record<string, string | number>) => (event: JSX.TargetedMouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
     event.preventDefault();
     host.navigate(view, params);
@@ -206,11 +193,7 @@ export function PersonScreen({ host }: { host: PersonHostBridge }) {
           </div>
         ) : null}
         {(person.prompts || []).map((prompt) => <div class={styles.prompt} key={prompt.id}><strong>{host.catalog.prompts?.find((item) => item.id === prompt.id)?.label || prompt.id}</strong><p>{prompt.answer}</p></div>)}
-        {blogOn && (notes.length || isSelf) ? <section class={styles.notes} aria-label={tr("Микроблог")}>
-          <h2>{tr("Микроблог")}</h2>
-          {notes.length ? <ul>{notes.map((note) => <li key={note.id}><p>{note.body}</p><span>{postedAt(note.created_at)}</span></li>)}</ul> : <p>{tr("В микроблоге пока пусто")}</p>}
-          <Button variant="ghost" slim href={host.hrefFor("blog")} nav="blog" onClick={go("blog")}>{isSelf ? tr("Написать в микроблог") : tr("Микроблог")}</Button>
-        </section> : null}
+        {blogOn ? <Wall authorId={person.id} canWrite={canWrite} api={host.api} toast={host.toast} /> : null}
         <div class={styles.actions}>
           {isSelf ? (
             <>
@@ -218,7 +201,7 @@ export function PersonScreen({ host }: { host: PersonHostBridge }) {
               <Button variant="ghost" fullWidth href={host.hrefFor("archive")} nav="archive" onClick={go("archive")}>{tr("Лайки, дизлайки, блок")}</Button>
             </>
           ) : null}
-          {!isSelf && (host.personFrom === "deck" || host.personFrom === "recommendations" || host.personFrom === "likes" || host.personFrom === "blog") ? <>
+          {!isSelf && (host.personFrom === "deck" || host.personFrom === "recommendations" || host.personFrom === "likes") ? <>
             <button type="button" class={`${styles.actionIcon} ${styles.pass}`} disabled={busy} onClick={() => setPassOpen(true)} aria-label={tr("Скрыть — больше не показывать")} title={tr("Скрыть")}>{iconPass}</button>
             {host.user.plus ? <button type="button" class={`${styles.actionIcon} ${styles.snooze}`} disabled={busy} onClick={() => performSwipe("snooze")} aria-label={tr("отложить на неделю")} title={tr("отложить на неделю")}>{iconClock}</button> : null}
             <button type="button" class={`${styles.actionIcon} ${styles.like}`} disabled={busy} onClick={() => performSwipe("like")} aria-label={tr("лайк")} title={tr("лайк")}>{iconLike}</button>

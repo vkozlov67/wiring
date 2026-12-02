@@ -80,7 +80,7 @@
             <input type="checkbox" name="enabled" value="1" {% if blog_enabled %}checked{% endif %}{% if not blog_toggle_ready %} disabled{% endif %} onchange="this.form.submit()">
             <span>{{ _("Микроблог") }}</span>
           </label>
-          <p class="hint">{% if not blog_toggle_ready %}{{ _("Переключатель заработает после миграции настроек.") }}{% elif blog_enabled %}{{ _("Люди видят вкладку «Блог» и записи.") }}{% else %}{{ _("Вкладка и записи скрыты.") }}{% endif %}</p>
+          <p class="hint">{% if not blog_toggle_ready %}{{ _("Переключатель заработает после миграции настроек.") }}{% elif blog_enabled %}{{ _("Люди видят стену на анкете. Отдельной ленты нет.") }}{% else %}{{ _("Стена на анкетах скрыта.") }}{% endif %}</p>
           <button class="solid" type="submit"{% if not blog_toggle_ready %} disabled{% endif %}>{{ _("Сохранить") }}</button>
         </form>
         {% endif %}

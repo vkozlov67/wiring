@@ -1,0 +1,25 @@
+.wall { display: grid; gap: 10px; }
+.wall h2 { margin: 0; font-family: var(--serif); font-size: 22px; font-weight: 500; }
+.intro { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.composer {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--bg-2);
+}
+.counter { margin: 0; color: var(--muted); font-size: 12px; text-align: right; }
+.wall ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.wall li {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg-2);
+}
+.wall li p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.wall li span { color: var(--muted); font-size: 12px; }
+.empty, .hint { margin: 0; color: var(--muted); line-height: 1.45; }
+.error { margin: 0; color: var(--coral); font-size: 13px; }
