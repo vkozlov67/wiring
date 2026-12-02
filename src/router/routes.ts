@@ -21,6 +21,7 @@ export const SPA_PATHS = {
   support: "/support",
   notifications: "/notifications",
   archive: "/archive",
+  blog: "/blog",
 } as const satisfies Record<string, string>;
 
 export const STATIC_PATH_TO_VIEW: Record<string, ViewId> = {
@@ -45,6 +46,7 @@ export const STATIC_PATH_TO_VIEW: Record<string, ViewId> = {
   [SPA_PATHS.support]: "support",
   [SPA_PATHS.notifications]: "notifications",
   [SPA_PATHS.archive]: "archive",
+  [SPA_PATHS.blog]: "blog",
 };
 
 /** Views that need no session (hydrate allows direct URL). */

@@ -55,4 +55,26 @@ BEGIN
   INSERT INTO app_migrations(id,applied_at) VALUES('local_fixture_0001',stamp);
 END;
 $fixtures$;
+DO $posts$
+DECLARE
+  stamp integer := extract(epoch FROM now())::integer;
+BEGIN
+  IF current_database() <> 'wiring_local' OR current_user <> 'wiring_local' THEN
+    RAISE EXCEPTION 'Refusing to add local fixtures outside the Compose database';
+  END IF;
+  IF NOT EXISTS (SELECT FROM app_migrations WHERE id='posts_0002') THEN
+    RAISE EXCEPTION 'posts migration is missing';
+  END IF;
+  IF EXISTS (SELECT FROM app_migrations WHERE id='local_fixture_posts_0002') THEN RETURN; END IF;
+  INSERT INTO posts(user_id, body, created_at)
+  SELECT u.id, fixture.body, stamp - fixture.ago
+  FROM (VALUES
+    ('peer@wiring.test', 'Тихий день и чай. Если пишете — можно сразу к делу.', 1800),
+    ('alma@wiring.test', 'Ищу разговор без смолтока. Можно про книги.', 7200),
+    ('vera@wiring.test', 'Отвечаю медленно, зато по существу.', 3600)
+  ) AS fixture(email, body, ago)
+  JOIN users u ON u.email = fixture.email;
+  INSERT INTO app_migrations(id, applied_at) VALUES('local_fixture_posts_0002', stamp);
+END;
+$posts$;
 COMMIT;

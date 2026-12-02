@@ -200,6 +200,9 @@ pub(crate) fn routes(writer: Option<Arc<Writer>>, catalog: Arc<crate::Catalog>, 
     if env::var("WIRING_PUBLIC_ARCHIVE").as_deref() == Ok("1") {
         router = router.route("/api/archive", any(serve));
     }
+    if env::var("WIRING_PUBLIC_POSTS").as_deref() == Ok("1") {
+        router = router.route("/api/posts", any(serve)).route("/api/posts/{id}", any(serve));
+    }
     if env::var("WIRING_PUBLIC_REWIND").as_deref() == Ok("1") {
         if service.profile.is_none() { return Err("Rewind requires profile reads".into()); }
         router = router.route("/api/rewind", any(serve));
@@ -491,6 +494,48 @@ async fn serve(State(state): State<Arc<Services>>, request: Request<Body>) -> Re
             } else { serde_json::Value::Null };
             let action = if *method == Method::POST { crate::archive_http::Action::Revise(fields) } else { crate::archive_http::Action::Read };
             return crate::archive_http::serve(&state.db, uid, action, timestamp as i64, lang).await;
+        }
+        if path == "/api/posts" || path.starts_with("/api/posts/") {
+            let item = path.strip_prefix("/api/posts/");
+            if item.is_some_and(|id| id.is_empty() || !id.bytes().all(|byte| byte.is_ascii_digit())) {
+                return Ok(StatusCode::NOT_FOUND.into_response());
+            }
+            let deleting = item.is_some();
+            let allowed = if deleting { *method == Method::DELETE } else { matches!(*method, Method::GET | Method::HEAD | Method::POST) };
+            if !allowed {
+                return Ok(method_response(method, if deleting { "DELETE, OPTIONS" } else { "GET, HEAD, POST, OPTIONS" }));
+            }
+            let Some(uid) = uid.filter(|_| !clear) else { return Ok(crate::account_settings::signed_out(lang)); };
+            let author = if deleting || *method == Method::POST { None } else {
+                match crate::posts_http::author_param(parts.uri.query()) {
+                    Ok(author) => author,
+                    Err(()) => {
+                        let text = if lang == "en" { "Person not found" } else { "человек не найден" };
+                        return Ok((StatusCode::BAD_REQUEST, Json(json!({"ok":false,"error":text}))).into_response());
+                    }
+                }
+            };
+            let action = if let Some(id) = item.and_then(|id| id.parse().ok()) {
+                crate::posts_http::Action::Delete(id)
+            } else if *method == Method::POST {
+                let mime = header_text(headers, "content-type").unwrap_or("").split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+                let fields = if mime == "application/json" || (mime.starts_with("application/") && mime.ends_with("+json")) {
+                    match to_bytes(body, 8 * 1024).await {
+                        Ok(data) => serde_json::from_slice::<serde_json::Value>(&data).unwrap_or(serde_json::Value::Null),
+                        Err(_) => return Ok(too_large()),
+                    }
+                } else { serde_json::Value::Null };
+                let raw = match &fields["body"] {
+                    serde_json::Value::String(body) => body.clone(),
+                    serde_json::Value::Number(body) if body.as_f64() != Some(0.0) => body.to_string(),
+                    serde_json::Value::Bool(true) => "True".to_owned(),
+                    _ => String::new(),
+                };
+                crate::posts_http::Action::Create(raw)
+            } else {
+                crate::posts_http::Action::Read { author }
+            };
+            return crate::posts_http::serve(&state.db, uid, action, timestamp as i64, lang).await;
         }
         if path == "/api/notifications" {
             if *method != Method::PATCH { return Ok(method_response(method, "PATCH, OPTIONS")); }

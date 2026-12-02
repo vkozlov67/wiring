@@ -9,6 +9,7 @@ const MAIN_TAB_VIEWS = new Set<ViewId>([
   "likes",
   "matches",
   "profile",
+  "blog",
 ]);
 
 export type UrlSyncState = {

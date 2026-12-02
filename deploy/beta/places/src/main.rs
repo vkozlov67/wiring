@@ -73,6 +73,7 @@ mod profile_edit;
 mod message_send;
 mod swipe_http;
 mod recommendations_http;
+mod posts_http;
 
 const WORLD_LIMIT: usize = 40;
 const RESPONSE_LIMIT: usize = 60;

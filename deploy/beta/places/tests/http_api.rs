@@ -25,6 +25,7 @@ impl Api {
     }
 
     fn get(&self, path: &str) -> RequestBuilder { self.request(Method::GET, path) }
+    fn delete(&self, path: &str) -> RequestBuilder { self.request(Method::DELETE, path) }
     fn post(&self, path: &str, data: Value) -> RequestBuilder { self.request(Method::POST, path).json(&data) }
     fn origin(&self) -> String { format!("http://{}", self.host) }
 
@@ -80,7 +81,7 @@ async fn frontend_catalog_and_route_contract() {
     assert_eq!(json_response(api.get("/health"), 200).await["ok"], true);
     for route in ["/", "/sign-in", "/sign-up", "/login", "/register", "/forgot", "/reset", "/verify",
         "/feed", "/for-you", "/likes", "/chats", "/chats/42", "/me", "/me/edit", "/consents",
-        "/plus", "/premium", "/onboard", "/delete-account", "/p/42", "/r/sample", "/notifications", "/archive"] {
+        "/plus", "/premium", "/onboard", "/delete-account", "/p/42", "/r/sample", "/notifications", "/archive", "/blog"] {
         let html = expect(api.get(route), 200).await.text().await.unwrap();
         assert!(html.contains("/public/dist/app.js"), "{route}");
     }
@@ -88,6 +89,9 @@ async fn frontend_catalog_and_route_contract() {
         "/.well-known/apple-app-site-association", "/.well-known/assetlinks.json"] {
         assert!(!expect(api.get(path), 200).await.bytes().await.unwrap().is_empty(), "{path}");
     }
+    let landing = expect(api.get("/m?lang=en"), 200).await.text().await.unwrap();
+    assert!(landing.contains(r#"href="https://web.tribute.tg/d/TnN""#));
+    assert!(landing.contains("Support the project"));
     for path in ["/_wiring_uploads/1/private.jpg", "/_wiring_private_uploads/chat/1/hidden.jpg", "/does-not-exist"] {
         expect(api.get(path), 404).await;
     }
@@ -99,7 +103,7 @@ async fn frontend_catalog_and_route_contract() {
     let web = api.web("dev").await;
     let places = json_response(api.get("/api/places?q=Belgrade&lang=en").header(header::COOKIE, &web), 200).await;
     assert!(places["places"].as_array().unwrap().iter().any(|v| v["label"].as_str().is_some_and(|s| s.contains("Belgrade"))));
-    for path in ["/api/feed", "/api/likes", "/api/matches", "/api/inbox", "/api/albums", "/api/archive"] {
+    for path in ["/api/feed", "/api/likes", "/api/matches", "/api/inbox", "/api/albums", "/api/archive", "/api/posts"] {
         assert_eq!(json_response(api.get(path).header(header::COOKIE, &web), 200).await["ok"], true, "{path}");
     }
 }
@@ -315,6 +319,8 @@ async fn support_and_admin_are_usable_on_loopback() {
     expect(try_login().header(header::ORIGIN,"https://foreign.invalid"), 403).await;
     let admin = session(&expect(try_login().header(header::ORIGIN,api.origin()), 303).await);
     expect(api.get("/admin/export/marketing-audience").header(header::COOKIE,&admin), 200).await;
+    let dashboard = expect(api.get("/admin?lang=ru").header(header::COOKIE, &admin), 200).await.text().await.unwrap();
+    assert_eq!(dashboard.matches("<tr><td>алексисомия</td><td>0</td><td>0</td></tr>").count(), 2);
 }
 
 #[tokio::test]
@@ -344,4 +350,30 @@ async fn account_preferences_device_registration_and_restore() {
     expect(api.get("/api/me").bearer_auth(bearer), 401).await;
     assert!(!api.web("kostya").await.is_empty());
     assert!(db.query_one("SELECT deleted_at IS NULL FROM users WHERE id=$1", &[&uid]).await.unwrap().get::<_,bool>(0));
+}
+
+#[tokio::test]
+async fn microblog_publishes_lists_and_deletes_a_post() {
+    let api = Api::new();
+    let db = database().await;
+    let dev = api.web("dev").await;
+    let peer = api.web("peer").await;
+    expect(api.get("/api/posts"), 401).await;
+    expect(api.post("/api/posts", json!({"body":"  "})).header(header::COOKIE, &dev), 400).await;
+    expect(api.post("/api/posts", json!({"body":"а".repeat(501)})).header(header::COOKIE, &dev), 400).await;
+    let body = format!("микроблог {}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos());
+    let created = json_response(api.post("/api/posts", json!({"body":body})).header(header::COOKIE, &dev), 200).await;
+    let posts = created["posts"].as_array().unwrap();
+    let post = posts.iter().find(|post| post["body"] == body).expect("new post");
+    let id = post["id"].as_i64().unwrap();
+    assert_eq!(post["own"], true);
+    let seen = json_response(api.get("/api/posts").header(header::COOKIE, &peer), 200).await;
+    assert!(seen["posts"].as_array().unwrap().iter().any(|post| post["id"] == id && post["own"] == false));
+    let author = user_id(&db, "dev").await;
+    let own = json_response(api.get(&format!("/api/posts?author={author}")).header(header::COOKIE, &peer), 200).await;
+    assert!(own["posts"].as_array().unwrap().iter().any(|post| post["id"] == id));
+    expect(api.delete(&format!("/api/posts/{id}")).header(header::COOKIE, &peer), 404).await;
+    let removed = json_response(api.delete(&format!("/api/posts/{id}")).header(header::COOKIE, &dev), 200).await;
+    assert!(removed["posts"].as_array().unwrap().iter().all(|post| post["id"] != id));
+    assert!(db.query_opt("SELECT 1 FROM posts WHERE id=$1 AND deleted_at IS NULL", &[&id]).await.unwrap().is_none());
 }

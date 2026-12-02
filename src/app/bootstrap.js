@@ -384,6 +384,7 @@ import { initRegistrationAnalytics } from "./registration-analytics";
         ICONS.chat,
         state.view === "matches" || state.view === "chat" || (state.view === "person" && (from === "matches" || from === "chat")),
       ],
+      ["blog", tr("Блог"), ICONS.book, state.view === "blog" || (state.view === "person" && from === "blog")],
     ];
     if (state.user?.jev_feed_beta && state.user?.jev_feed_enabled) {
       items.splice(2, 0, ["recommendations", tr("Для тебя"), ICONS.heart, state.view === "recommendations" || (state.view === "person" && from === "recommendations")]);
@@ -497,7 +498,7 @@ import { initRegistrationAnalytics } from "./registration-analytics";
     }
     if (state.view !== "person" || state.person?.id !== targetId) return;
     state.person = null;
-    state.view = state.personFrom === "likes" ? "likes" : state.personFrom === "archive" ? "archive" : state.personFrom === "recommendations" ? "recommendations" : "deck";
+    state.view = state.personFrom === "likes" ? "likes" : state.personFrom === "archive" ? "archive" : state.personFrom === "recommendations" ? "recommendations" : state.personFrom === "blog" ? "blog" : "deck";
     const destination = state.view;
     if (destination === "likes") state.likes = state.likes.filter(candidate => candidate.id !== targetId);
     render();
@@ -584,6 +585,7 @@ import { initRegistrationAnalytics } from "./registration-analytics";
   let deckFeatureMode = null;
   let accountFeatureUnmount = null;
   let supportFeatureUnmount = null;
+  let blogFeatureUnmount = null;
   const ACCOUNT_FEATURE_VIEWS = new Set(["invite", "delete-account", "onboard"]);
   const CHAT_FEATURE_VIEWS = new Set(["matches", "chat"]);
   let chatFeatureUnmount = null;
@@ -922,7 +924,7 @@ import { initRegistrationAnalytics } from "./registration-analytics";
       render();
       return;
     }
-    if (!state.user && ["recommendations", "profile", "edit-profile", "consents", "person", "chat", "delete-account", "plus", "notifications", "archive"].includes(next)) {
+    if (!state.user && ["recommendations", "profile", "edit-profile", "consents", "person", "chat", "delete-account", "plus", "notifications", "archive", "blog"].includes(next)) {
       let pending = hrefFor(next);
       if (BASE && pending.startsWith(BASE)) pending = pending.slice(BASE.length) || "/";
       state.pendingPath = pending;
@@ -1175,6 +1177,52 @@ import { initRegistrationAnalytics } from "./registration-analytics";
     }
   };
 
+  const buildBlogHostBridge = () => ({
+    user: state.user,
+    basePath: BASE,
+    hrefFor,
+    navigate: (view, params = {}) => {
+      if (view === "person" && params.id) {
+        void openPerson(Number(params.id), "blog");
+        return;
+      }
+      void goToView(view);
+    },
+    api,
+    toast,
+    onThemeSelect: selectTheme,
+    onLogout: logout,
+  });
+
+  const renderBlogFeature = async () => {
+    const existingMount = root.querySelector("#blog-feature-root");
+    if (blogFeatureUnmount && existingMount?.childElementCount) {
+      const tab = root.querySelector(".tabbar");
+      if (tab) {
+        tab.outerHTML = tabbar();
+        bindDataNavLinks();
+      }
+      syncUrl();
+      return;
+    }
+    blogFeatureUnmount?.();
+    blogFeatureUnmount = null;
+    root.innerHTML = '<div id="blog-feature-root"></div>' + tabbar();
+    bindDataNavLinks();
+    const mountEl = root.querySelector("#blog-feature-root");
+    if (!mountEl) return;
+    try {
+      const mod = await featureLoader.blog();
+      if (state.view !== "blog") return;
+      blogFeatureUnmount = mod.mountBlog(mountEl, buildBlogHostBridge());
+      bindDataNavLinks();
+      syncUrl();
+    } catch (err) {
+      root.innerHTML = tr("<p class=\"err\">не загрузился модуль blog ({0}). выполни npm run build</p>", escapeHtml(err.message));
+      toast(tr("не загрузился модуль blog ({0}).", err.message));
+    }
+  };
+
   const renderSupportFeature = async () => {
     supportFeatureUnmount?.();
     supportFeatureUnmount = null;
@@ -1237,6 +1285,10 @@ import { initRegistrationAnalytics } from "./registration-analytics";
       supportFeatureUnmount?.();
       supportFeatureUnmount = null;
     }
+    if (state.view !== "blog") {
+      blogFeatureUnmount?.();
+      blogFeatureUnmount = null;
+    }
     if (!state.catalog) {
       root.innerHTML = tr("<p class=\"lede\">загрузка…</p>");
       return;
@@ -1274,6 +1326,10 @@ import { initRegistrationAnalytics } from "./registration-analytics";
     }
     else if (state.view === "support") {
       void renderSupportFeature();
+      return;
+    }
+    else if (state.view === "blog") {
+      void renderBlogFeature();
       return;
     }
     else if (state.view === "home") {

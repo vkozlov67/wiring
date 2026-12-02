@@ -28,6 +28,7 @@ src/router/
 | `/me/edit` | edit-profile | Explicit edit action; direct link/reload supported |
 | `/notifications` | notifications | Preact profile bundle |
 | `/archive` | archive | Own likes, passes and blocks. On your profile preview, next to «Редактировать анкету». Not a tab |
+| `/blog` | blog | Microblog. Requires a session. Unpublished profiles are sent to `/me/edit` |
 | `/onboard` | onboard | |
 | `/p/:id` | person | Deep link |
 | `/r/:code` | register | Referral invite |

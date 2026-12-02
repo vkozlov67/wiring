@@ -162,6 +162,16 @@ Browsing recommendations makes no delivery/view history writes. Like and confirm
 
 Mobile follow-up: profile promo redemption and opt-in, conditional «Для тебя» navigation, cards with «Почему может подойти» summaries, fallback copy and the same explicit like/hide actions on both iOS and Android. The shared app lives in `wiring-mobile`; use the endpoints documented in `mobile-api.md`.
 
+## Микроблог
+
+`/blog` — Preact-экран коротких записей. `posts_http.rs` хранит их в PostgreSQL `posts`: текст до 500 символов, не больше одной записи в 15 секунд и 20 записей в сутки, включая удалённые. Удаление ставит `deleted_at` и не стирает строку. Окончательная очистка аккаунта удаляет строки автора. Таблица `notes` остаётся личными пометками и к микроблогу не относится.
+
+`GET /api/posts` отдаёт до 40 записей. Чужие видны, если анкета опубликована, не на паузе, не в бане и не seed, пара не заблокирована, а инкогнито скрыто, пока автор сам не поставил лайк. `?author=` показывает записи одного человека по тем же правилам, что и открытие анкеты. `POST /api/posts` и `DELETE /api/posts/:id` доступны автору с опубликованной анкетой. Неопубликованный аккаунт получает 403.
+
+`init-schema` после базовой схемы применяет миграции из `schema.rs`, которых ещё нет в `app_migrations`. Для уже существующей базы с маркером `rust_baseline_0001` повторный запуск добавляет `posts_0002` (`schema/0002-posts.sql`). Затем нужны грант `deploy/beta/grants/47-public-posts.sql` и `WIRING_PUBLIC_POSTS=1` (`deploy/wiring-places-posts.conf`).
+
+На анкете видны три последние записи. Мобильный follow-up: в `wiring-mobile` вкладка «Блог» и блок «Микроблог» на своём и чужом профиле, те же тексты. Отдельный API не нужен: `GET/POST /api/posts`, `DELETE /api/posts/:id`, `GET /api/posts?author=:id`. Checkout `wiring-mobile` в этой задаче не был доступен.
+
 ## Публичные стандарты защиты детей
 
 `/child-safety` — серверная HTML-страница стандартов WIRING (18+, запреты CSAE/CSAM, способы жалобы и контакт). GET/HEAD доступны без входа и JavaScript; ссылка есть в юридическом подвале и sitemap. Страница использует `legal_pages.py` и `templates/legal.html`, не SPA-роутер.

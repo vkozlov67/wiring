@@ -22,6 +22,7 @@ const CLEANUP:&[&str]=&[
     "DELETE FROM reads WHERE user_id=$1::bigint OR other_id=$1::bigint",
     "DELETE FROM notifications WHERE user_id=$1::bigint OR from_id=$1::bigint",
     "DELETE FROM notes WHERE user_id=$1::bigint OR other_id=$1::bigint",
+    "DELETE FROM posts WHERE user_id=$1::bigint",
     "DELETE FROM snoozes WHERE user_id=$1::bigint OR other_id=$1::bigint",
     "DELETE FROM promo_redemptions WHERE user_id=$1::bigint",
     "DELETE FROM referrals WHERE referrer_id=$1::bigint OR referred_id=$1::bigint",

@@ -20,7 +20,8 @@ export type ViewId =
   | "delete-account"
   | "support"
   | "notifications"
-  | "archive";
+  | "archive"
+  | "blog";
 
 export type MatchedRoute = {
   view: ViewId;

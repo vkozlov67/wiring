@@ -78,8 +78,13 @@ assert.equal(hrefFor(BASE, "recommendations"), "/for-you");
 assert.deepEqual(matchRoute("/for-you", BASE), { view: "recommendations" });
 assert.equal(planRoute({ view: "recommendations" }, guest, "/for-you").kind, "login");
 assert.equal(planRoute({ view: "recommendations" }, member, "/for-you").kind, "show");
+assert.equal(hrefFor(BASE, "blog"), "/blog");
+assert.deepEqual(matchRoute("/blog", BASE), { view: "blog" });
+assert.equal(planRoute({ view: "blog" }, guest, "/blog").kind, "login");
+assert.equal(planRoute({ view: "blog" }, member, "/blog").kind, "show");
 
 const unfinished = { loggedIn: true, isGuest: false, needsProfileSetup: true };
+assert.equal(planRoute({ view: "blog" }, unfinished, "/blog").view, "edit-profile");
 for (const view of ["home", "deck", "profile", "onboard", "likes", "matches", "recommendations", "login", "register"]) {
   assert.deepEqual(planRoute({ view }, unfinished, "/feed"), { kind: "show", view: "edit-profile" });
 }

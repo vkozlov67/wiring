@@ -1,4 +1,4 @@
-type FeatureName = "auth" | "home" | "profile" | "likes" | "person" | "deck" | "account" | "chat" | "support";
+type FeatureName = "auth" | "home" | "profile" | "likes" | "person" | "deck" | "account" | "chat" | "support" | "blog";
 
 const FEATURE_FILES: Record<FeatureName, string> = {
   auth: "auth.js?v=25",
@@ -10,13 +10,14 @@ const FEATURE_FILES: Record<FeatureName, string> = {
   account: "account.js?v=24",
   chat: "chat.js?v=45",
   support: "support.js?v=19",
+  blog: "blog.js?v=1",
 };
 
 const VIEW_FEATURE: Record<string, FeatureName> = {
   home: "home", login: "auth", register: "auth", forgot: "auth", reset: "auth", verify: "auth",
   profile: "person", "edit-profile": "profile", consents: "profile", plus: "profile", notifications: "profile", archive: "profile",
   likes: "likes", person: "person", deck: "deck", recommendations: "deck", matches: "chat", chat: "chat",
-  onboard: "account", invite: "account", "delete-account": "account", support: "support",
+  onboard: "account", invite: "account", "delete-account": "account", support: "support", blog: "blog",
 };
 
 /** Lazy, cached loaders for route-level feature bundles. */
@@ -45,5 +46,6 @@ export function createFeatureLoader(basePath = "") {
     account: () => load("account"),
     chat: () => load("chat"),
     support: () => load("support"),
+    blog: () => load("blog"),
   };
 }

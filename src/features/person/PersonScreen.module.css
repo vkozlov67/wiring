@@ -123,3 +123,10 @@
 
 .hero:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) { .hero { animation: none; } }
+
+.notes { display: grid; gap: 8px; }
+.notes h2 { margin: 0; font-family: var(--serif); font-size: 22px; font-weight: 500; }
+.notes ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.notes li { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg-2); }
+.notes p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.notes span { color: var(--muted); font-size: 12px; }

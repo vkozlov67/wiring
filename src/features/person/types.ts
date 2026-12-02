@@ -36,7 +36,7 @@ export type PersonCatalog = {
   report_reasons?: ReportReason[];
 };
 
-export type PersonOrigin = "deck" | "recommendations" | "likes" | "matches" | "chat" | "profile" | "archive";
+export type PersonOrigin = "deck" | "recommendations" | "likes" | "matches" | "chat" | "profile" | "archive" | "blog";
 
 export type PersonHostBridge = {
   user: ProfileUser;

@@ -30,6 +30,7 @@ const PATH_BY_VIEW: Record<ViewId, string | ((extra: { id?: number }) => string)
   support: SPA_PATHS.support,
   notifications: SPA_PATHS.notifications,
   archive: SPA_PATHS.archive,
+  blog: SPA_PATHS.blog,
 };
 
 export function hrefFor(basePath: string, view: ViewId, extra: { id?: number } = {}): string {

@@ -20,7 +20,7 @@ use crate::{
 const PATHS: &[&str] = &[
     "/", "/sign-in", "/sign-up", "/login", "/register", "/forgot", "/reset", "/verify",
     "/feed", "/for-you", "/likes", "/chats", "/me", "/me/edit", "/consents", "/plus",
-    "/premium", "/onboard", "/delete-account", "/support", "/notifications", "/archive",
+    "/premium", "/onboard", "/delete-account", "/support", "/notifications", "/archive", "/blog",
 ];
 
 struct Spa {
