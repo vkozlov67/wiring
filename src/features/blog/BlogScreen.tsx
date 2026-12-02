@@ -1,9 +1,9 @@
-import { tr } from "@/lib/i18n";
+import { getLocale, tr } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
 import { AppHeader, Button, Modal, ProfileMenu, Textarea } from "@/components/ui";
 import { getErrorMessage } from "@/lib/get-error-message";
-import { postedAt } from "@/lib/posted-at";
+import { wallPostedAt } from "@/lib/wall-months";
 import { profileMenuAvatarUrl } from "@/lib/profile-photo";
 import type { BlogHostBridge, BlogPost } from "./types";
 import styles from "./BlogScreen.module.css";
@@ -157,7 +157,7 @@ export function BlogScreen({ host }: { host: BlogHostBridge }) {
                   <img class={styles.avatar} src={avatarUrl(host.basePath, post.photo, post.name)} alt="" />
                   <div class={styles.who}>
                     <a href={host.hrefFor("person", { id: post.user_id })} onClick={navigate("person", { id: post.user_id })}>{post.name}{post.age ? `, ${post.age}` : ""}</a>
-                    <span class={styles.when}>{postedAt(post.created_at)}{post.city ? ` · ${post.city}` : ""}</span>
+                    <span class={styles.when}>{wallPostedAt(post.created_at, new Date(), getLocale())}{post.city ? ` · ${post.city}` : ""}</span>
                   </div>
                 </div>
                 <p class={styles.body}>{post.body}</p>

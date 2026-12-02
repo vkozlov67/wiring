@@ -17,3 +17,12 @@ export function groupWallByMonth<T extends { created_at: number }>(posts: T[]): 
 export function wallYearMarker(year: number, previousYear: number | null, nowYear: number): boolean {
   return year !== nowYear && year !== previousYear;
 }
+
+export function wallPostedAt(seconds: number, now = new Date(), locale = "ru-RU"): string {
+  const date = new Date(seconds * 1000);
+  const options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
+  if (date.getFullYear() !== now.getFullYear()) options.year = "numeric";
+  const day = date.toLocaleDateString(locale, options);
+  const time = date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+  return `${day}, ${time}`;
+}

@@ -5,12 +5,12 @@ const FEATURE_FILES: Record<FeatureName, string> = {
   home: "home.js?v=86",
   profile: "profile.js?v=20261102-archive-order",
   likes: "likes.js?v=36",
-  person: "person.js?v=33",
+  person: "person.js?v=34",
   deck: "deck.js?v=20261102-archive-tabs",
   account: "account.js?v=24",
   chat: "chat.js?v=45",
   support: "support.js?v=19",
-  blog: "blog.js?v=1",
+  blog: "blog.js?v=2",
 };
 
 const VIEW_FEATURE: Record<string, FeatureName> = {

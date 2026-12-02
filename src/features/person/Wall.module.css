@@ -23,7 +23,8 @@
   background: var(--bg-2);
 }
 .posts li p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
-.posts li span { color: var(--muted); font-size: 12px; }
+.posts li span,
+.posts li time { color: var(--muted); font-size: 12px; }
 .withRemove { position: relative; padding-right: 42px; }
 .remove {
   position: absolute;

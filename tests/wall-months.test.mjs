@@ -5,7 +5,7 @@ import ts from "typescript";
 
 const source = await readFile(new URL("../src/lib/wall-months.ts", import.meta.url), "utf8");
 const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } });
-const { groupWallByMonth, wallYearMarker } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+const { groupWallByMonth, wallPostedAt, wallYearMarker } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 
 const at = (year, month, day) => Math.floor(Date.UTC(year, month, day, 12) / 1000);
 
@@ -26,4 +26,18 @@ test("wall posts group by month and mark a past year once", () => {
   ]);
   const markers = groups.map((group, index) => wallYearMarker(group.year, index === 0 ? null : groups[index - 1].year, 2026));
   assert.deepEqual(markers, [false, false, true, false]);
+});
+
+test("a wall post shows the day and the clock, and the year only after it changes", () => {
+  const now = new Date(Date.UTC(2026, 11, 2, 18));
+  const recent = Math.floor(Date.UTC(2026, 11, 2, 16, 44) / 1000);
+  const older = Math.floor(Date.UTC(2025, 11, 2, 16, 44) / 1000);
+  const clock = (seconds) => new Date(seconds * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  const today = wallPostedAt(recent, now, "ru-RU");
+  const lastYear = wallPostedAt(older, now, "ru-RU");
+  assert.equal(today.includes(clock(recent)), true);
+  assert.equal(today.includes("2026"), false);
+  assert.match(today, /2/);
+  assert.equal(lastYear.includes(clock(older)), true);
+  assert.match(lastYear, /2025/);
 });

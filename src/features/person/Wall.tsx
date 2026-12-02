@@ -2,8 +2,7 @@ import { getLocale, tr } from "@/lib/i18n";
 import { useEffect, useState } from "preact/hooks";
 import { Button, Modal, Textarea } from "@/components/ui";
 import { getErrorMessage } from "@/lib/get-error-message";
-import { postedAt } from "@/lib/posted-at";
-import { groupWallByMonth, wallYearMarker } from "@/lib/wall-months";
+import { groupWallByMonth, wallPostedAt, wallYearMarker } from "@/lib/wall-months";
 import styles from "./Wall.module.css";
 
 const MAX = 500;
@@ -109,7 +108,7 @@ export function Wall({ authorId, canWrite, api, toast }: WallProps) {
           {posts.map((post) => (
             <li key={post.id} class={canWrite ? styles.withRemove : undefined}>
               <p>{post.body}</p>
-              <span>{postedAt(post.created_at)}</span>
+              <PostTime seconds={post.created_at} />
               {canWrite ? <RemovePost busy={busy} onClick={() => setPendingDelete(post)} /> : null}
             </li>
           ))}
@@ -125,6 +124,10 @@ export function Wall({ authorId, canWrite, api, toast }: WallProps) {
       </Modal>
     </section>
   );
+}
+
+function PostTime({ seconds }: { seconds: number }) {
+  return <time dateTime={new Date(seconds * 1000).toISOString()}>{wallPostedAt(seconds, new Date(), getLocale())}</time>;
 }
 
 function RemovePost({ busy, onClick }: { busy: boolean; onClick: () => void }) {
@@ -158,6 +161,7 @@ function MonthTimeline({ posts, canWrite, busy, onDelete }: {
               {group.posts.map((post) => (
                 <li key={post.id} class={canWrite ? styles.withRemove : undefined}>
                   <p>{post.body}</p>
+                  <PostTime seconds={post.created_at} />
                   {canWrite ? <RemovePost busy={busy} onClick={() => onDelete(post)} /> : null}
                 </li>
               ))}
