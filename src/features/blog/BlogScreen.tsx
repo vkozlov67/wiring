@@ -134,7 +134,7 @@ export function BlogScreen({ host }: { host: BlogHostBridge }) {
         {host.user && !guest ? (
           <form class={styles.composer} onSubmit={(event) => { event.preventDefault(); void publish(); }}>
             <Textarea
-              label={tr("О чём ты сейчас")}
+              label={tr("О чём ты сейчас думаешь?")}
               name="post"
               id="blog-body"
               rows={4}

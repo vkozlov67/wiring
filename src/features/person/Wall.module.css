@@ -10,8 +10,11 @@
   background: var(--bg-2);
 }
 .counter { margin: 0; color: var(--muted); font-size: 12px; text-align: right; }
-.wall ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.wall li {
+.timeline { display: grid; gap: 14px; }
+.year { margin: 4px 0 0; font-family: var(--serif); font-size: 20px; font-weight: 500; }
+.month { margin: 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+.posts { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.posts li {
   display: grid;
   gap: 4px;
   padding: 12px 14px;
@@ -19,7 +22,25 @@
   border-radius: 16px;
   background: var(--bg-2);
 }
-.wall li p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
-.wall li span { color: var(--muted); font-size: 12px; }
+.posts li p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.posts li span { color: var(--muted); font-size: 12px; }
+.withRemove { position: relative; padding-right: 42px; }
+.remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+}
+.remove:hover,
+.remove:focus-visible { color: var(--coral); background: color-mix(in srgb, var(--coral) 14%, transparent); }
+.remove:disabled { opacity: 0.45; }
 .empty, .hint { margin: 0; color: var(--muted); line-height: 1.45; }
 .error { margin: 0; color: var(--coral); font-size: 13px; }

@@ -21,7 +21,7 @@ enum Outcome {
     Hidden,
     NotDeleted,
     Closed,
-    Posts(Value),
+    Posts { posts: Value, months: bool },
 }
 
 pub(crate) enum Action {
@@ -74,7 +74,7 @@ pub(crate) async fn serve(db: &Writer, uid: i64, action: Action, now: i64, lang:
         Outcome::Hidden => error(StatusCode::NOT_FOUND, "This person is hidden", "этот человек скрыт"),
         Outcome::NotDeleted => error(StatusCode::NOT_FOUND, "This post cannot be deleted", "эту запись нельзя удалить"),
         Outcome::Closed => error(StatusCode::NOT_FOUND, "The microblog is off", "микроблог выключен"),
-        Outcome::Posts(posts) => Json(json!({"ok":true,"posts":posts})).into_response(),
+        Outcome::Posts { posts, months } => Json(json!({"ok":true,"posts":posts,"months":months})).into_response(),
     })
 }
 
@@ -94,21 +94,30 @@ async fn create(tx: &tokio_postgres::Transaction<'_>, uid: i64, raw: &str, now: 
     if pace.get::<_, i64>(1) >= DAILY { return Ok(Outcome::DailyLimit); }
     tx.execute("INSERT INTO posts (user_id, body, created_at) VALUES ($1::bigint, $2, $3::bigint)",
         &[&uid, &body, &now]).await?;
-    Ok(Outcome::Posts(list(tx, uid, None).await?))
+    posts_outcome(tx, uid, None).await
 }
 
 async fn remove(tx: &tokio_postgres::Transaction<'_>, uid: i64, id: i64, now: i64) -> TransactionResult<Outcome> {
     let updated = tx.execute("UPDATE posts SET deleted_at=$3::bigint
         WHERE id=$1::bigint AND user_id=$2::bigint AND deleted_at IS NULL", &[&id, &uid, &now]).await?;
     if updated == 0 { return Ok(Outcome::NotDeleted); }
-    Ok(Outcome::Posts(list(tx, uid, None).await?))
+    posts_outcome(tx, uid, None).await
 }
 
 async fn read(tx: &tokio_postgres::Transaction<'_>, uid: i64, author: Option<i64>, _now: i64) -> TransactionResult<Outcome> {
     if let Some(author) = author {
         if let Some(outcome) = author_visible(tx, uid, author).await? { return Ok(outcome); }
     }
-    Ok(Outcome::Posts(list(tx, uid, author).await?))
+    posts_outcome(tx, uid, author).await
+}
+
+async fn posts_outcome(tx: &tokio_postgres::Transaction<'_>, uid: i64, author: Option<i64>) -> TransactionResult<Outcome> {
+    let posts = list(tx, uid, author).await?;
+    let months = match author {
+        Some(author) => crate::site_settings::wall_month_author(tx, author).await?,
+        None => false,
+    };
+    Ok(Outcome::Posts { posts, months })
 }
 
 async fn author_visible(tx: &tokio_postgres::Transaction<'_>, uid: i64, author: i64) -> TransactionResult<Option<Outcome>> {

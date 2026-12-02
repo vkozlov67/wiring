@@ -1,8 +1,9 @@
-import { tr } from "@/lib/i18n";
+import { getLocale, tr } from "@/lib/i18n";
 import { useEffect, useState } from "preact/hooks";
 import { Button, Modal, Textarea } from "@/components/ui";
 import { getErrorMessage } from "@/lib/get-error-message";
 import { postedAt } from "@/lib/posted-at";
+import { groupWallByMonth, wallYearMarker } from "@/lib/wall-months";
 import styles from "./Wall.module.css";
 
 const MAX = 500;
@@ -12,12 +13,13 @@ type WallPost = { id: number; body: string; created_at: number };
 type WallProps = {
   authorId: number;
   canWrite: boolean;
-  api: (path: string, init?: RequestInit) => Promise<{ posts?: WallPost[] }>;
+  api: (path: string, init?: RequestInit) => Promise<{ posts?: WallPost[]; months?: boolean }>;
   toast: (message: string) => void;
 };
 
 export function Wall({ authorId, canWrite, api, toast }: WallProps) {
   const [posts, setPosts] = useState<WallPost[]>([]);
+  const [byMonth, setByMonth] = useState(false);
   const [body, setBody] = useState("");
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -26,7 +28,10 @@ export function Wall({ authorId, canWrite, api, toast }: WallProps) {
 
   const load = async (signal?: AbortSignal) => {
     const data = await api(`/api/posts?author=${authorId}`, { signal });
-    if (!signal?.aborted) setPosts(data.posts || []);
+    if (!signal?.aborted) {
+      setPosts(data.posts || []);
+      setByMonth(data.months === true);
+    }
   };
 
   useEffect(() => {
@@ -86,7 +91,7 @@ export function Wall({ authorId, canWrite, api, toast }: WallProps) {
         <form class={styles.composer} onSubmit={(event) => { event.preventDefault(); void publish(); }}>
           <p class={styles.intro}>{tr("Короткая запись для людей, которые могут видеть твою анкету. До 500 символов.")}</p>
           <Textarea
-            label={tr("О чём ты сейчас")}
+            label={tr("О чём ты сейчас думаешь?")}
             name="post"
             rows={3}
             maxLength={MAX}
@@ -99,13 +104,13 @@ export function Wall({ authorId, canWrite, api, toast }: WallProps) {
       ) : null}
       {error ? <p class={styles.error} role="alert">{error}</p> : null}
       {loaded && canWrite && !posts.length ? <p class={styles.empty}>{tr("На стене пока пусто.")}</p> : null}
-      {posts.length ? (
-        <ul>
+      {posts.length ? byMonth ? <MonthTimeline posts={posts} canWrite={canWrite} busy={busy} onDelete={setPendingDelete} /> : (
+        <ul class={styles.posts}>
           {posts.map((post) => (
-            <li key={post.id}>
+            <li key={post.id} class={canWrite ? styles.withRemove : undefined}>
               <p>{post.body}</p>
               <span>{postedAt(post.created_at)}</span>
-              {canWrite ? <Button variant="ghost" slim disabled={busy} onClick={() => setPendingDelete(post)}>{tr("Удалить запись")}</Button> : null}
+              {canWrite ? <RemovePost busy={busy} onClick={() => setPendingDelete(post)} /> : null}
             </li>
           ))}
         </ul>
@@ -119,5 +124,47 @@ export function Wall({ authorId, canWrite, api, toast }: WallProps) {
         <p class={styles.hint}>{tr("Запись исчезнет со стены.")}</p>
       </Modal>
     </section>
+  );
+}
+
+function RemovePost({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+  return (
+    <button type="button" class={styles.remove} disabled={busy} onClick={onClick} aria-label={tr("Удалить запись")} title={tr("Удалить запись")}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+      </svg>
+    </button>
+  );
+}
+
+function MonthTimeline({ posts, canWrite, busy, onDelete }: {
+  posts: WallPost[];
+  canWrite: boolean;
+  busy: boolean;
+  onDelete: (post: WallPost) => void;
+}) {
+  const nowYear = new Date().getFullYear();
+  const groups = groupWallByMonth(posts);
+  return (
+    <div class={styles.timeline}>
+      {groups.map((group, index) => {
+        const showYear = wallYearMarker(group.year, index === 0 ? null : groups[index - 1].year, nowYear);
+        const month = new Intl.DateTimeFormat(getLocale(), { month: "long" }).format(new Date(group.year, group.month, 1));
+        return (
+          <section key={`${group.year}-${group.month}`}>
+            {showYear ? <p class={styles.year}>{group.year}</p> : null}
+            <h3 class={styles.month}>{month}</h3>
+            <ul class={styles.posts}>
+              {group.posts.map((post) => (
+                <li key={post.id} class={canWrite ? styles.withRemove : undefined}>
+                  <p>{post.body}</p>
+                  {canWrite ? <RemovePost busy={busy} onClick={() => onDelete(post)} /> : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
   );
 }

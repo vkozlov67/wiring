@@ -26,6 +26,17 @@ pub(crate) async fn blog_toggle_ready(tx: &tokio_postgres::Transaction<'_>) -> T
     Ok(ready)
 }
 
+pub(crate) async fn wall_month_author(tx: &tokio_postgres::Transaction<'_>, author: i64) -> TransactionResult<bool> {
+    let exists: bool = tx.query_one("SELECT to_regclass('public.app_settings') IS NOT NULL", &[]).await?.get(0);
+    if !exists { return Ok(false); }
+    let readable: bool = tx.query_one("SELECT has_table_privilege('public.app_settings', 'SELECT')", &[]).await?.get(0);
+    if !readable { return Ok(false); }
+    let row = tx.query_opt("SELECT value FROM public.app_settings WHERE key = 'wall_month_authors'", &[]).await?;
+    let Some(row) = row else { return Ok(false); };
+    let value: &str = row.get(0);
+    Ok(value.split(',').any(|item| item.trim().parse::<i64>().ok() == Some(author)))
+}
+
 pub(crate) async fn set_blog_enabled(tx: &tokio_postgres::Transaction<'_>, enabled: bool, now: i64) -> TransactionResult<bool> {
     if !blog_toggle_ready(tx).await? { return Ok(false); }
     let value = if enabled { "1" } else { "0" };
