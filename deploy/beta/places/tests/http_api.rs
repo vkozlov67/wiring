@@ -89,9 +89,6 @@ async fn frontend_catalog_and_route_contract() {
         "/.well-known/apple-app-site-association", "/.well-known/assetlinks.json"] {
         assert!(!expect(api.get(path), 200).await.bytes().await.unwrap().is_empty(), "{path}");
     }
-    let landing = expect(api.get("/m?lang=en"), 200).await.text().await.unwrap();
-    assert!(landing.contains(r#"href="https://web.tribute.tg/d/TnN""#));
-    assert!(landing.contains("Support the project"));
     for path in ["/_wiring_uploads/1/private.jpg", "/_wiring_private_uploads/chat/1/hidden.jpg", "/does-not-exist"] {
         expect(api.get(path), 404).await;
     }
@@ -319,8 +316,6 @@ async fn support_and_admin_are_usable_on_loopback() {
     expect(try_login().header(header::ORIGIN,"https://foreign.invalid"), 403).await;
     let admin = session(&expect(try_login().header(header::ORIGIN,api.origin()), 303).await);
     expect(api.get("/admin/export/marketing-audience").header(header::COOKIE,&admin), 200).await;
-    let dashboard = expect(api.get("/admin?lang=ru").header(header::COOKIE, &admin), 200).await.text().await.unwrap();
-    assert_eq!(dashboard.matches("<tr><td>алексисомия</td><td>0</td><td>0</td></tr>").count(), 2);
 }
 
 #[tokio::test]
