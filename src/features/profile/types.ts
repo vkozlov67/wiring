@@ -45,6 +45,7 @@ export type ProfileUser = {
   jev_feed_beta?: boolean;
   jev_feed_available?: boolean;
   jev_feed_enabled?: boolean;
+  blog_enabled?: boolean;
   [key: string]: unknown;
 };
 

@@ -82,6 +82,7 @@ function PersonHeader({ host }: { host: PersonHostBridge }) {
 export function PersonScreen({ host }: { host: PersonHostBridge }) {
   const person = host.person;
   const isSelf = Boolean(host.user?.id && person.id === host.user.id);
+  const blogOn = host.user?.blog_enabled !== false;
   const photos = photosFor(person);
   const [photoIndex, setPhotoIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -94,6 +95,10 @@ export function PersonScreen({ host }: { host: PersonHostBridge }) {
   const [notes, setNotes] = useState<Array<{ id: number; body: string; created_at: number }>>([]);
   const photoAspect = 3 / 4;
   useEffect(() => {
+    if (!blogOn) {
+      setNotes([]);
+      return undefined;
+    }
     const controller = new AbortController();
     host.api(`/api/posts?author=${person.id}`, { signal: controller.signal })
       .then((data: { posts?: Array<{ id: number; body: string; created_at: number }> }) => {
@@ -101,9 +106,9 @@ export function PersonScreen({ host }: { host: PersonHostBridge }) {
       })
       .catch(() => { if (!controller.signal.aborted) setNotes([]); });
     return () => controller.abort();
-  }, [host, person.id]);
+  }, [blogOn, host, person.id]);
 
-  const backView = host.ownPreview ? "home" : host.personFrom === "likes" ? "likes" : host.personFrom === "archive" ? "archive" : host.personFrom === "recommendations" ? "recommendations" : host.personFrom === "blog" ? "blog" : host.personFrom === "matches" || host.personFrom === "chat" ? "matches" : "deck";
+  const backView = host.ownPreview ? "home" : host.personFrom === "likes" ? "likes" : host.personFrom === "archive" ? "archive" : host.personFrom === "recommendations" ? "recommendations" : host.personFrom === "blog" ? (blogOn ? "blog" : "home") : host.personFrom === "matches" || host.personFrom === "chat" ? "matches" : "deck";
   const go = (view: string, params?: Record<string, string | number>) => (event: JSX.TargetedMouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
     event.preventDefault();
     host.navigate(view, params);
@@ -201,7 +206,7 @@ export function PersonScreen({ host }: { host: PersonHostBridge }) {
           </div>
         ) : null}
         {(person.prompts || []).map((prompt) => <div class={styles.prompt} key={prompt.id}><strong>{host.catalog.prompts?.find((item) => item.id === prompt.id)?.label || prompt.id}</strong><p>{prompt.answer}</p></div>)}
-        {notes.length || isSelf ? <section class={styles.notes} aria-label={tr("Микроблог")}>
+        {blogOn && (notes.length || isSelf) ? <section class={styles.notes} aria-label={tr("Микроблог")}>
           <h2>{tr("Микроблог")}</h2>
           {notes.length ? <ul>{notes.map((note) => <li key={note.id}><p>{note.body}</p><span>{postedAt(note.created_at)}</span></li>)}</ul> : <p>{tr("В микроблоге пока пусто")}</p>}
           <Button variant="ghost" slim href={host.hrefFor("blog")} nav="blog" onClick={go("blog")}>{isSelf ? tr("Написать в микроблог") : tr("Микроблог")}</Button>

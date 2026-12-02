@@ -56,6 +56,11 @@ async fn json_response(request: RequestBuilder, code: u16) -> Value {
     expect(request, code).await.json().await.expect("JSON response")
 }
 
+fn blog_gate() -> &'static tokio::sync::Mutex<()> {
+    static GATE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    &GATE
+}
+
 fn session(response: &Response) -> String {
     response.headers().get_all(header::SET_COOKIE).iter().filter_map(|cookie| cookie.to_str().ok())
         .find(|value| value.starts_with("wiring_session="))
@@ -89,6 +94,9 @@ async fn frontend_catalog_and_route_contract() {
         "/.well-known/apple-app-site-association", "/.well-known/assetlinks.json"] {
         assert!(!expect(api.get(path), 200).await.bytes().await.unwrap().is_empty(), "{path}");
     }
+    let landing = expect(api.get("/m?lang=en"), 200).await.text().await.unwrap();
+    assert!(landing.contains(r#"href="https://web.tribute.tg/d/TnN""#));
+    assert!(landing.contains("Support the project"));
     for path in ["/_wiring_uploads/1/private.jpg", "/_wiring_private_uploads/chat/1/hidden.jpg", "/does-not-exist"] {
         expect(api.get(path), 404).await;
     }
@@ -100,6 +108,7 @@ async fn frontend_catalog_and_route_contract() {
     let web = api.web("dev").await;
     let places = json_response(api.get("/api/places?q=Belgrade&lang=en").header(header::COOKIE, &web), 200).await;
     assert!(places["places"].as_array().unwrap().iter().any(|v| v["label"].as_str().is_some_and(|s| s.contains("Belgrade"))));
+    let _blog = blog_gate().lock().await;
     for path in ["/api/feed", "/api/likes", "/api/matches", "/api/inbox", "/api/albums", "/api/archive", "/api/posts"] {
         assert_eq!(json_response(api.get(path).header(header::COOKIE, &web), 200).await["ok"], true, "{path}");
     }
@@ -316,6 +325,8 @@ async fn support_and_admin_are_usable_on_loopback() {
     expect(try_login().header(header::ORIGIN,"https://foreign.invalid"), 403).await;
     let admin = session(&expect(try_login().header(header::ORIGIN,api.origin()), 303).await);
     expect(api.get("/admin/export/marketing-audience").header(header::COOKIE,&admin), 200).await;
+    let dashboard = expect(api.get("/admin?lang=ru").header(header::COOKIE, &admin), 200).await.text().await.unwrap();
+    assert_eq!(dashboard.matches("<tr><td>алексисомия</td><td>0</td><td>0</td></tr>").count(), 2);
 }
 
 #[tokio::test]
@@ -349,6 +360,7 @@ async fn account_preferences_device_registration_and_restore() {
 
 #[tokio::test]
 async fn microblog_publishes_lists_and_deletes_a_post() {
+    let _blog = blog_gate().lock().await;
     let api = Api::new();
     let db = database().await;
     let dev = api.web("dev").await;
@@ -371,4 +383,38 @@ async fn microblog_publishes_lists_and_deletes_a_post() {
     let removed = json_response(api.delete(&format!("/api/posts/{id}")).header(header::COOKIE, &dev), 200).await;
     assert!(removed["posts"].as_array().unwrap().iter().all(|post| post["id"] != id));
     assert!(db.query_opt("SELECT 1 FROM posts WHERE id=$1 AND deleted_at IS NULL", &[&id]).await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn admin_switch_hides_the_microblog() {
+    let _blog = blog_gate().lock().await;
+    let api = Api::new();
+    let dev = api.web("dev").await;
+    expect(api.request(Method::POST, "/admin/blog").header(header::ORIGIN, api.origin())
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded").body("enabled=0"), 403).await;
+    let page = expect(api.get("/admin"), 200).await;
+    let cookie = session(&page);
+    let html = page.text().await.unwrap();
+    let csrf = html.split_once("name=\"csrf\" value=\"").unwrap().1.split('"').next().unwrap();
+    let token = env::var("WIRING_HTTP_TEST_ADMIN").unwrap();
+    let admin = session(&expect(api.request(Method::POST, "/admin").header(header::COOKIE, &cookie)
+        .header(header::ORIGIN, api.origin()).header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(format!("token={token}&csrf={csrf}")), 303).await);
+    let switch = |body: &'static str| api.request(Method::POST, "/admin/blog").header(header::COOKIE, &admin)
+        .header(header::ORIGIN, api.origin()).header(header::CONTENT_TYPE, "application/x-www-form-urlencoded").body(body);
+    expect(switch("enabled=1"), 302).await;
+    let open = expect(api.get("/admin").header(header::COOKIE, &admin), 200).await.text().await.unwrap();
+    assert!(open.contains("name=\"enabled\" value=\"1\" checked"), "switch starts on");
+    expect(switch("enabled=0"), 302).await;
+    let hidden = api.get("/api/posts").header(header::COOKIE, &dev).send().await;
+    let me = api.get("/api/me").header(header::COOKIE, &dev).send().await;
+    let restored = switch("enabled=1").send().await;
+    let hidden = hidden.expect("closed posts response");
+    let me: Value = me.expect("me response").json().await.expect("me json");
+    assert_eq!(restored.expect("restore response").status(), StatusCode::FOUND);
+    assert_eq!(hidden.status(), StatusCode::NOT_FOUND);
+    assert_eq!(me["blog_enabled"], false);
+    assert_eq!(me["user"]["blog_enabled"], false);
+    assert_eq!(json_response(api.get("/api/posts").header(header::COOKIE, &dev), 200).await["ok"], true);
+    assert_eq!(json_response(api.get("/api/me").header(header::COOKIE, &dev), 200).await["blog_enabled"], true);
 }

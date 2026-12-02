@@ -142,7 +142,7 @@ impl Writer {
         }.await;
         result.map(Json).map_err(|error| {
             let code = error.downcast_ref::<tokio_postgres::Error>().and_then(|error| error.code());
-            eprintln!("Chat database transaction failed (SQLSTATE {})", code.map_or("unknown", |code| code.code()));
+            eprintln!("Chat database transaction failed (SQLSTATE {}): {error}", code.map_or("unknown", |code| code.code()));
             StatusCode::SERVICE_UNAVAILABLE
         })
     }

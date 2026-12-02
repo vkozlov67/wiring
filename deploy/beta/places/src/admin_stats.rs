@@ -62,13 +62,20 @@ pub(crate) async fn dashboard(tx:&Transaction<'_>,now:i64,catalog:&Value,transla
         (SELECT count(*) FROM swipes WHERE from_id=u.id) swipes,COALESCE(premium_until,0)>$1::bigint plus,
         CASE WHEN premium_until>$1::bigint THEN to_char(to_timestamp(premium_until),'YYYY-MM-DD') ELSE '' END plus_until
         FROM users u WHERE COALESCE(is_seed,0)=0 AND email NOT LIKE '%@wiring.guest' AND email<>'demo@wiring.app' ORDER BY created_at DESC LIMIT 30) q",&[&now]).await?);
-    for (key,kind,since,limit) in [("filters_neuro","neuro",0,12),("filters_vibe","vibe",0,12),("filters_intent","intent",0,12),
-        ("filters_city","city",0,12),("filters_age","age",0,8),("filters_neuro_7d","neuro",now-604800,8)] {
+    for (key,kind,since,limit) in [("filters_neuro","neuro",0,None),("filters_vibe","vibe",0,Some(12_i64)),("filters_intent","intent",0,Some(12)),
+        ("filters_city","city",0,Some(12)),("filters_age","age",0,Some(8)),("filters_neuro_7d","neuro",now-604800,None)] {
         let mut entries=rows(tx,"SELECT row_to_json(q)::text FROM (SELECT value,count(*) hits,count(DISTINCT user_id) users FROM filter_events
-            WHERE kind=$1 AND created_at>=$2::bigint GROUP BY value ORDER BY hits DESC,users DESC,value LIMIT $3::bigint) q",&[&kind,&since,&(limit as i64)]).await?;
+            WHERE kind=$1 AND created_at>=$2::bigint GROUP BY value ORDER BY hits DESC,users DESC,value LIMIT $3::bigint) q",&[&kind,&since,&limit]).await?;
         for entry in &mut entries {
             let id=entry["value"].as_str().unwrap_or_default();
             entry["label"]=Value::String(label(catalog,if kind=="intent"{"intents"}else{kind},id));
+        }
+        if kind == "neuro" {
+            for item in catalog["neuro"].as_array().into_iter().flatten() {
+                if !entries.iter().any(|entry| entry["value"] == item["id"]) {
+                    entries.push(json!({"value":item["id"],"label":item["label"],"hits":0,"users":0}));
+                }
+            }
         }
         stats[key]=json!(entries);
     }

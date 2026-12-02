@@ -40,7 +40,7 @@
     window.WIRING_ANALYTICS_ID = {{ google_analytics_id | tojson }};
     window.WIRING_METRIKA_ID = {{ yandex_metrika_id | tojson }};
   </script>
-  <script src="/public/analytics.js?v=8" defer></script>
+  <script src="/public/analytics.js?v=9" defer></script>
   {% endif %}
 </head>
 {%- macro apple_icon() -%}
@@ -165,6 +165,7 @@
     <span class="badge-18">18+</span>
     <a href="/legal#documents">{{ _("Документы") }}</a>
     <a href="/support">{{ _("Поддержка") }}</a>
+    <a href="https://web.tribute.tg/d/TnN" target="_blank" rel="noopener noreferrer">{{ _("Поддержать проект") }}</a>
     <a href="https://t.me/+ger6KkmL2NZkMGNi" target="_blank" rel="noopener noreferrer">{{ _("Канал") }}</a>
   </footer>
 

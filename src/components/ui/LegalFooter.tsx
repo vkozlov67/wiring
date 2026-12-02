@@ -6,6 +6,7 @@ type LegalFooterProps = {
   className?: string;
   showTopBorder?: boolean;
   onSupportClick?: () => void;
+  showDonation?: boolean;
 };
 
 const externalTelegram = {
@@ -20,7 +21,7 @@ const telegramIcon = (
   </svg>
 );
 
-export function LegalFooter({ className, showTopBorder = true, onSupportClick }: LegalFooterProps = {}) {
+export function LegalFooter({ className, showTopBorder = true, onSupportClick, showDonation = false }: LegalFooterProps = {}) {
   return (
     <footer
       class={`${styles.footer}${showTopBorder ? "" : ` ${styles.noTopBorder}`}${className ? ` ${className}` : ""}`}
@@ -49,6 +50,11 @@ export function LegalFooter({ className, showTopBorder = true, onSupportClick }:
         >
           {tr("Поддержка")}</a>
       </span>
+      {showDonation && (
+        <a class={styles.link} href="https://web.tribute.tg/d/TnN" target="_blank" rel="noopener noreferrer" draggable={false}>
+          {tr("Поддержать проект")}
+        </a>
+      )}
     </footer>
   );
 }

@@ -168,7 +168,9 @@ Mobile follow-up: profile promo redemption and opt-in, conditional «Для те
 
 `GET /api/posts` отдаёт до 40 записей. Чужие видны, если анкета опубликована, не на паузе, не в бане и не seed, пара не заблокирована, а инкогнито скрыто, пока автор сам не поставил лайк. `?author=` показывает записи одного человека по тем же правилам, что и открытие анкеты. `POST /api/posts` и `DELETE /api/posts/:id` доступны автору с опубликованной анкетой. Неопубликованный аккаунт получает 403.
 
-`init-schema` после базовой схемы применяет миграции из `schema.rs`, которых ещё нет в `app_migrations`. Для уже существующей базы с маркером `rust_baseline_0001` повторный запуск добавляет `posts_0002` (`schema/0002-posts.sql`). Затем нужны грант `deploy/beta/grants/47-public-posts.sql` и `WIRING_PUBLIC_POSTS=1` (`deploy/wiring-places-posts.conf`).
+`init-schema` после базовой схемы применяет миграции из `schema.rs`, которых ещё нет в `app_migrations`. Для уже существующей базы с маркером `rust_baseline_0001` повторный запуск добавляет `posts_0002` (`schema/0002-posts.sql`) и `app_settings_0003` (`schema/0003-app-settings.sql`). Затем нужны гранты `deploy/beta/grants/47-public-posts.sql` и `48-app-settings.sql`, и `WIRING_PUBLIC_POSTS=1` (`deploy/wiring-places-posts.conf`).
+
+В обзоре `/admin` переключатель «Микроблог» пишет `app_settings.blog_enabled`. Пока строка не создана, блог остаётся включённым. Выключенный блог прячет вкладку и блок на анкете: `GET /api/me` отдаёт `blog_enabled: false`, а `/api/posts` отвечает 404.
 
 На анкете видны три последние записи. Мобильный follow-up: в `wiring-mobile` вкладка «Блог» и блок «Микроблог» на своём и чужом профиле, те же тексты. Отдельный API не нужен: `GET/POST /api/posts`, `DELETE /api/posts/:id`, `GET /api/posts?author=:id`. Checkout `wiring-mobile` в этой задаче не был доступен.
 

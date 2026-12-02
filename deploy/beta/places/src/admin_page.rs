@@ -125,12 +125,18 @@ async fn page(State(state):State<Arc<Panel>>,request:Request<Body>)->Response {
         let source=state.clone();
         let rows=state.db.transaction(move |tx|Box::pin(async move {
             let translation=|text:&str|translate(&source.messages,english!=0,text);
-            admin_stats::dashboard(tx,now as i64,&source.catalogs[english],&translation).await
+            let mut rows=admin_stats::dashboard(tx,now as i64,&source.catalogs[english],&translation).await?;
+            if let Some(object)=rows.as_object_mut() {
+                object.insert("blog_enabled".into(),json!(crate::site_settings::blog_enabled(tx).await?));
+                object.insert("blog_toggle_ready".into(),json!(crate::site_settings::blog_toggle_ready(tx).await?));
+            }
+            Ok(rows)
         })).await;
         let Ok(axum::Json(rows))=rows else{return no_store(StatusCode::SERVICE_UNAVAILABLE.into_response());};
         result=rows;
     }else{claims.insert("admin_login_csrf".into(),Value::String(csrf));}
     result["authed"]=json!(authed);result["language"]=json!(lang);result["local_admin_login"]=json!("");
+    result["blog_feature"]=json!(crate::site_settings::blog_deployed());
     result["error"]=json!(translate(&state.messages,english!=0,error));result["task_threshold"]=json!(state.threshold);
     result["login_csrf"]=claims.get("admin_login_csrf").cloned().unwrap_or(Value::Null);
     result["reply_csrf"]=claims.get("admin_reply_csrf").cloned().unwrap_or(Value::Null);

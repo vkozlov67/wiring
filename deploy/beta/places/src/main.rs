@@ -74,6 +74,7 @@ mod message_send;
 mod swipe_http;
 mod recommendations_http;
 mod posts_http;
+mod site_settings;
 
 const WORLD_LIMIT: usize = 40;
 const RESPONSE_LIMIT: usize = 60;

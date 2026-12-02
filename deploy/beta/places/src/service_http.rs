@@ -818,14 +818,21 @@ async fn serve(State(state): State<Arc<Services>>, request: Request<Body>) -> Re
             }
             "/api/me" => {
                 let profile = Arc::clone(state.profile.as_ref().expect("profile route configured"));
+                let enabled = state.db.transaction(move |tx| Box::pin(async move {
+                    crate::site_settings::blog_enabled(tx).await
+                })).await?.0;
                 let user = if let Some(uid) = uid.filter(|_| !clear) {
                     let output = state.db.transaction(move |tx| Box::pin(async move {
                         profile.read(tx, uid, timestamp as i64, lang).await
                     })).await?.0;
                     clear |= output.1;
-                    output.0
+                    let mut user = output.0;
+                    if let Some(object) = user.as_object_mut() {
+                        object.insert("blog_enabled".into(), json!(enabled));
+                    }
+                    user
                 } else { serde_json::Value::Null };
-                Json(json!({"ok": true, "user": user})).into_response()
+                Json(json!({"ok": true, "user": user, "blog_enabled": enabled})).into_response()
             }
             _ => ([(header::CONTENT_TYPE, "application/json")], if lang == "en" { state.en.clone() } else { state.ru.clone() }).into_response(),
         };

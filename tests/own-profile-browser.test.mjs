@@ -23,7 +23,8 @@ try{
  if(baseline){await page.getByRole('textbox',{name:'Имя',exact:true}).waitFor();assert.equal(new URL(page.url()).pathname,'/me');console.log('Published regression reproduced: /me directly mounts the editor with a synthetic account');}
  else {
  await page.getByRole('link',{name:'Редактировать анкету',exact:true}).waitFor();
- await page.getByText('Занятость: Клинический психолог',{exact:true}).waitFor();
+ await page.getByText(user.job,{exact:true}).waitFor();
+ await page.getByText('Занятость',{exact:true}).waitFor();
  assert.equal(await page.getByRole('heading',{name:'Локальный профиль, 29',exact:true}).locator('..').innerText().then(text=>text.includes(user.job)),false);
  assert.equal(await page.locator('#profile-feature-root').count(),0,'/me initially renders preview, without mounting the editor');
  assert.equal(await page.locator('textarea[name=bio]').count(),0);

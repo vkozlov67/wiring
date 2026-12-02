@@ -23,7 +23,8 @@ const likes=[person,{id:3,name:'Лео',age:30},{hidden:true}];
 const matches=[{id:2,name:'Ада',age:29,unread:2,last_message:'Привет',last_at:1720000000}];
 if(params.has('stale'))localStorage.setItem('wiring-profile-draft-99',JSON.stringify({name:'',bio:'Старый черновик без имени'}));
 const user={name_change_available_at:params.has('locked')?Math.floor(Date.now()/1000)+86400:0,id:99,name:'Тест',age:28,plus:true,neuro:[],vibe:[],photos:[],city:'Белград'};
-const host={user,person,personFrom:params.has('tabs')?'likes':'recommendations',mode:params.has('thread')?'chat':'matches',chatId:2,catalog:{report_reasons:[{id:'spam',label:'Спам'}],places:[{country:'Сербия',cities:['Белград']},{country:'Черногория',cities:['Подгорица']}]},likes,matches,filters:{neuro:[],vibe:[],intents:[],min_age:18,max_age:99,city:''},basePath:'',matchesCount:0,
+if(params.has('traits')) Object.assign(user,{id:100,neuro:['adhd'],needs_special_consent:true,photo:person.photos[0]});
+const host={user,person,personFrom:params.has('tabs')?'likes':'recommendations',mode:params.has('thread')?'chat':'matches',chatId:2,catalog:{neuro:[{id:'adhd',label:'СДВГ'}],report_reasons:[{id:'spam',label:'Спам'}],places:[{country:'Сербия',cities:['Белград']},{country:'Черногория',cities:['Подгорица']}]},likes,matches,filters:{neuro:[],vibe:[],intents:[],min_age:18,max_age:99,city:''},basePath:'',matchesCount:0,
 hrefFor:v=>'/'+v,navigate:v=>window.test.navigation.push(v),toast:()=>{},onLogout:()=>{},onUserUpdated:()=>{},onThemeSelect:()=>{},onAction:id=>window.test.actions.push(id),loadLikes:async()=>({likes}),refreshUser:async()=>user,
 api:async(path,init)=>{window.test.calls.push({path,body:init?.body});if(path.startsWith('/api/messages/'))return {peer:{id:2,name:'Ада'},messages:Array.from({length:2000},(_,i)=>({id:i+1,from_id:2,body:'Сообщение '+i,created_at:1720000000})),openers:[]};if(path==='/api/support/replies')return {replies:[{id:1,source_kind:'report',body:'Жалобу проверили. Спасибо за обращение.',created_at:1720000000}]};if(path==='/api/me'&&init?.method==='PATCH'){const data=JSON.parse(init.body);if(params.has('conflict')&&typeof data.name==='string'){const error=Error('Сменить имя можно позднее');error.payload={name_change_available_at:Math.floor(Date.now()/1000)+86400};throw error;}if(typeof data.name==='string'&&data.name!==user.name){user.name=data.name;user.name_change_available_at=Math.floor(Date.now()/1000)+14*86400;}return {user:{...user}};}if(path==='/api/swipe'){if(window.test.fail)throw Error('Локальная ошибка');if(window.test.delay)await new Promise(resolve=>window.test.resolve=resolve);return {matched:true}};return {matches,user}},swipe:async()=>{if(window.test.fail)throw Error('Скрытие не сохранилось');}};
 window.test.unmount=screen==='admin'?()=>{}:mod[{likes:'mountLikes',person:'mountPerson',profile:'mountProfile',chat:'mountChat',support:'mountSupport'}[screen]](mount,host);
@@ -142,6 +143,14 @@ try{
  await page.locator('[role=listbox] [role=option]').filter({hasText:'Черногория'}).click();
  await page.waitForFunction(()=>document.querySelector('#profile-country')?.textContent.includes('Черногория'));
  assert.match(await page.getByRole('button',{name:'Страна',exact:true}).innerText(),/Черногория/);
+ await open('profile','&traits=1');
+ const consent=page.getByRole('checkbox',{name:'Согласен(на) на обработку и показ выбранных особенностей'});
+ assert.equal(await consent.isChecked(),false);
+ await consent.check();
+ await page.waitForFunction(()=>window.test.calls.some(c=>c.path==='/api/me'&&JSON.parse(c.body).draft===true));
+ assert.equal(await page.evaluate(()=>window.test.calls.some(c=>c.path==='/api/me'&&JSON.parse(c.body).special_data_consent)),false);
+ await page.getByRole('button',{name:'Опубликовать в ленте',exact:true}).click();
+ await page.waitForFunction(()=>window.test.calls.some(c=>c.path==='/api/me'&&JSON.parse(c.body).draft===false&&JSON.parse(c.body).special_data_consent===true));
  await open('chat');
  const row=page.locator('.match');const badge=row.locator('span').filter({hasText:/^2$/});
  const geometry=await badge.evaluate(el=>{const b=el.getBoundingClientRect(),r=el.closest('a').getBoundingClientRect();const range=document.createRange();range.selectNodeContents(el);const t=range.getBoundingClientRect();return {b:{x:b.x,y:b.y,width:b.width,height:b.height},r:{x:r.x,y:r.y,width:r.width,height:r.height},textCenter:t.y+t.height/2};});

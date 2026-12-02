@@ -8,7 +8,7 @@ use crate::{chat_write::Writer,public_http::header_text,signed_session::SessionK
 
 struct Admin { db:Arc<Writer>,keys:SessionKeys,origin:String,enabled:bool,threshold:f32,
     replies:Option<crate::admin_reply::Replies>, reply_limit:crate::login::LoginLimit }
-enum Action { Premium,ClearByName,ClearById(i64),Promo,Decision(i64),Import }
+enum Action { Premium,ClearByName,ClearById(i64),Promo,Decision(i64),Import,Blog }
 enum Outcome { Done(&'static str), Failed(StatusCode,&'static str) }
 
 pub(crate) fn routes(writer:Option<Arc<Writer>>)->Result<Router,Box<dyn Error>> {
@@ -22,7 +22,8 @@ pub(crate) fn routes(writer:Option<Arc<Writer>>)->Result<Router,Box<dyn Error>> 
     let replies=(env::var("WIRING_PUBLIC_ADMIN_REPLIES").as_deref()==Ok("1")).then(||crate::admin_reply::Replies::new(&origin)).transpose()?;
     let mut router=Router::new().route("/admin/premium",any(serve)).route("/admin/report-ban-clear",any(serve))
         .route("/admin/users/{id}/report-ban-clear",any(serve)).route("/admin/promo",any(serve))
-        .route("/admin/tasks/{id}/decision",any(serve)).route("/admin/tasks/import-support",any(serve));
+        .route("/admin/tasks/{id}/decision",any(serve)).route("/admin/tasks/import-support",any(serve))
+        .route("/admin/blog",any(serve));
     if replies.is_some(){router=router.route("/admin/replies/{kind}/{id}",any(serve));}
     Ok(router.with_state(Arc::new(Admin{db,keys:SessionKeys::new(key.as_bytes()),origin,enabled,threshold,replies,
         reply_limit:crate::login::LoginLimit::configured(std::time::Duration::from_secs(3600),20)})))
@@ -61,7 +62,7 @@ async fn serve(State(state):State<Arc<Admin>>,request:Request<Body>)->Response {
     }
     let action=match path {
         "/admin/premium"=>Some(Action::Premium),"/admin/report-ban-clear"=>Some(Action::ClearByName),"/admin/promo"=>Some(Action::Promo),
-        "/admin/tasks/import-support"=>Some(Action::Import),
+        "/admin/tasks/import-support"=>Some(Action::Import),"/admin/blog"=>Some(Action::Blog),
         _=>path.strip_prefix("/admin/users/").and_then(|path|path.strip_suffix("/report-ban-clear")).and_then(|id|id.parse().ok()).map(Action::ClearById)
             .or_else(||path.strip_prefix("/admin/tasks/").and_then(|path|path.strip_suffix("/decision")).and_then(|id|id.parse().ok()).map(Action::Decision)),
     };
@@ -78,6 +79,11 @@ async fn serve(State(state):State<Arc<Admin>>,request:Request<Body>)->Response {
             Action::Import=>{
                 crate::task_triage::import(tx,now as i64,threshold).await?;
                 return Ok(Outcome::Done("/admin#tasks"));
+            }
+            Action::Blog=>{
+                if !crate::site_settings::blog_deployed() {return Ok(bad("микроблог не включён на сервере"));}
+                let saved=crate::site_settings::set_blog_enabled(tx,get("enabled")=="1",now as i64).await?;
+                return Ok(if saved {Outcome::Done("/admin#overview")} else {bad("переключатель ещё не подключён к базе")});
             }
             Action::Decision(id)=>{
                 let decision=get("decision").to_lowercase();

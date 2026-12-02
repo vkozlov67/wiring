@@ -9,7 +9,7 @@ const { outputText } = ts.transpileModule(source, { compilerOptions: { target: t
 const { initRegistrationAnalytics } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 const loader = await readFile(new URL("../public/analytics.js", import.meta.url), "utf8");
 
-function fixture({ consent = "granted", marker = false, loaded = true, counter = "112672745", receipt = "", search = "" } = {}) {
+function fixture({ consent = "granted", marker = false, loaded = true, counter = "112672745", gaId = "", receipt = "", search = "" } = {}) {
   const calls = [];
   const scripts = [];
   const banners = [];
@@ -29,7 +29,7 @@ function fixture({ consent = "granted", marker = false, loaded = true, counter =
   const fetches = [];
   const receipts = new Map();
   const win = new EventTarget();
-  Object.assign(win, { WIRING_METRIKA_ID: counter, localStorage: storage,
+  Object.assign(win, { WIRING_METRIKA_ID: counter, WIRING_ANALYTICS_ID: gaId, localStorage: storage,
     fetch: async (...args) => { fetches.push(args); return { ok: true, status: 200 }; },
     sessionStorage: { getItem: key => receipts.get(key), setItem: (key, value) => receipts.set(key, value), removeItem: key => receipts.delete(key) },
     history: Object.fromEntries(["pushState", "replaceState"].map(method => [method,
@@ -162,6 +162,23 @@ test("all analytics templates mask their entire body before the recorder starts"
     assert.match(html, /<body[^>]*class="[^"]*\bym-hide-content\b/);
     assert.doesNotMatch(html, /ym-show-content|ym-record-keys/);
   }
+});
+
+test("Google Analytics stops on refusal and can be re-enabled without reloading its script", () => {
+  const f = fixture({ consent: null, counter: "", gaId: "G-FIXTURE", loaded: false });
+  f.load();
+  assert.equal(f.scripts.length, 0);
+  f.win.WIRING_ANALYTICS.setConsent("granted");
+  f.win.WIRING_ANALYTICS.setConsent("denied");
+  assert.equal(f.win["ga-disable-G-FIXTURE"], true);
+  assert.equal(f.win.dataLayer.at(-1)[2].analytics_storage, "denied");
+  const before = f.win.dataLayer.length;
+  f.win.history.pushState({}, "", "/feed");
+  assert.equal(f.win.dataLayer.length, before);
+  f.win.WIRING_ANALYTICS.setConsent("granted");
+  assert.equal(f.win["ga-disable-G-FIXTURE"], false);
+  assert.equal(f.win.dataLayer[before][2].analytics_storage, "granted");
+  assert.equal(f.scripts.length, 1);
 });
 
 test("missing configuration, blocked storage and tracking errors do not break auth", () => {

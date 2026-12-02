@@ -27,13 +27,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/public/styles.css?v=130">
+  <link rel="stylesheet" href="/public/styles.css?v=131">
   {% if google_analytics_id or yandex_metrika_id %}
   <script>
     window.WIRING_ANALYTICS_ID = {{ google_analytics_id | tojson }};
     window.WIRING_METRIKA_ID = {{ yandex_metrika_id | tojson }};
   </script>
-  <script src="/public/analytics.js?v=8" defer></script>
+  <script src="/public/analytics.js?v=9" defer></script>
   {% endif %}
 </head>
 <body class="ym-hide-content legal-page{% if support_form %} support-page{% endif %}">
@@ -44,6 +44,9 @@
   {% include "components/header.html" %}
   <main class="legal{% if support_form %} legal--support{% endif %}">
     <h1{% if support_form %} class="support-title"{% endif %}>{{ title }}</h1>
+    {% if path == '/privacy' %}
+      <button type="button" class="ghost slim" data-analytics-settings hidden>{{ _("Настройки cookie") }}</button>
+    {% endif %}
     {% if support_form %}
       <div class="support-intro">
         {{ body | localized_html | safe }}

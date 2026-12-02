@@ -38,7 +38,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/public/styles.css?v=81">
+  <link rel="stylesheet" href="/public/styles.css?v=82">
 </head>
 <body class="admin-page">
   {% include "components/header.html" %}
@@ -74,6 +74,16 @@
       <section id="overview" data-admin-panel="overview">
         <h2>{{ _("Основные показатели") }}</h2>
         <p class="hint">{{ _("Участники, знакомства и активность в одном месте.") }}</p>
+        {% if blog_feature %}
+        <form class="admin-switch" method="post" action="/admin/blog#overview">
+          <label>
+            <input type="checkbox" name="enabled" value="1" {% if blog_enabled %}checked{% endif %}{% if not blog_toggle_ready %} disabled{% endif %} onchange="this.form.submit()">
+            <span>{{ _("Микроблог") }}</span>
+          </label>
+          <p class="hint">{% if not blog_toggle_ready %}{{ _("Переключатель заработает после миграции настроек.") }}{% elif blog_enabled %}{{ _("Люди видят вкладку «Блог» и записи.") }}{% else %}{{ _("Вкладка и записи скрыты.") }}{% endif %}</p>
+          <button class="solid" type="submit"{% if not blog_toggle_ready %} disabled{% endif %}>{{ _("Сохранить") }}</button>
+        </form>
+        {% endif %}
       <div class="admin-grid">
         <div class="prompt-card"><div class="q">{{ _("живые") }}</div><p>{{ s.users_real }}</p></div>
         <div class="prompt-card"><div class="q">{{ _("гости") }}</div><p>{{ s.users_guest }}</p></div>

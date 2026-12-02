@@ -20,6 +20,7 @@ enum Outcome {
     Missing,
     Hidden,
     NotDeleted,
+    Closed,
     Posts(Value),
 }
 
@@ -43,6 +44,7 @@ pub(crate) fn author_param(query: Option<&str>) -> Result<Option<i64>, ()> {
 
 pub(crate) async fn serve(db: &Writer, uid: i64, action: Action, now: i64, lang: &'static str) -> Result<Response, StatusCode> {
     let gate = db.transaction(move |tx| Box::pin(async move {
+        if !crate::site_settings::blog_enabled(tx).await? { return Ok(Some(Outcome::Closed)); }
         let row = tx.query_opt("SELECT COALESCE(report_banned_at,0)!=0 FROM users
             WHERE id=$1::bigint AND COALESCE(deleted_at,0)=0", &[&uid]).await?;
         let Some(row) = row else { return Ok(Some(Outcome::MissingSession)); };
@@ -71,6 +73,7 @@ pub(crate) async fn serve(db: &Writer, uid: i64, action: Action, now: i64, lang:
         Outcome::Missing => error(StatusCode::NOT_FOUND, "Person not found", "человек не найден"),
         Outcome::Hidden => error(StatusCode::NOT_FOUND, "This person is hidden", "этот человек скрыт"),
         Outcome::NotDeleted => error(StatusCode::NOT_FOUND, "This post cannot be deleted", "эту запись нельзя удалить"),
+        Outcome::Closed => error(StatusCode::NOT_FOUND, "The microblog is off", "микроблог выключен"),
         Outcome::Posts(posts) => Json(json!({"ok":true,"posts":posts})).into_response(),
     })
 }

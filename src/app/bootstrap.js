@@ -107,6 +107,7 @@ import { initRegistrationAnalytics } from "./registration-analytics";
     likesIn: 0,
     unread: 0,
     busy: false,
+    blogEnabled: true,
 
     pendingPath: "",
     pendingRef: sessionStorage.getItem("wiring-ref") || "",
@@ -351,10 +352,16 @@ import { initRegistrationAnalytics } from "./registration-analytics";
     if (!REPORT_BAN_ALLOWED_VIEWS.has(state.view)) state.view = "support";
   };
 
+  const applyBlogFlag = (me) => {
+    if (!me || typeof me.blog_enabled !== "boolean") return;
+    state.blogEnabled = me.blog_enabled;
+    if (me.user) me.user.blog_enabled = me.blog_enabled;
+  };
   const refreshMe = async () => {
     const owner = state.user?.id;
     const me = await api("/api/me");
     if (owner && state.user?.id !== owner) return;
+    applyBlogFlag(me);
     state.user = me.user;
     if (await syncAccountLanguage(me.user)) { location.reload(); return; }
     if (me.user?.theme && !pendingThemes) applyTheme(me.user.theme);
@@ -384,8 +391,10 @@ import { initRegistrationAnalytics } from "./registration-analytics";
         ICONS.chat,
         state.view === "matches" || state.view === "chat" || (state.view === "person" && (from === "matches" || from === "chat")),
       ],
-      ["blog", tr("Блог"), ICONS.book, state.view === "blog" || (state.view === "person" && from === "blog")],
     ];
+    if (state.blogEnabled !== false) {
+      items.push(["blog", tr("Блог"), ICONS.book, state.view === "blog" || (state.view === "person" && from === "blog")]);
+    }
     if (state.user?.jev_feed_beta && state.user?.jev_feed_enabled) {
       items.splice(2, 0, ["recommendations", tr("Для тебя"), ICONS.heart, state.view === "recommendations" || (state.view === "person" && from === "recommendations")]);
     }
@@ -924,6 +933,7 @@ import { initRegistrationAnalytics } from "./registration-analytics";
       render();
       return;
     }
+    if (next === "blog" && state.blogEnabled === false) next = "home";
     if (!state.user && ["recommendations", "profile", "edit-profile", "consents", "person", "chat", "delete-account", "plus", "notifications", "archive", "blog"].includes(next)) {
       let pending = hrefFor(next);
       if (BASE && pending.startsWith(BASE)) pending = pending.slice(BASE.length) || "/";
@@ -1329,6 +1339,11 @@ import { initRegistrationAnalytics } from "./registration-analytics";
       return;
     }
     else if (state.view === "blog") {
+      if (state.blogEnabled === false) {
+        state.view = "home";
+        render();
+        return;
+      }
       void renderBlogFeature();
       return;
     }
@@ -1496,6 +1511,7 @@ import { initRegistrationAnalytics } from "./registration-analytics";
     await ensureRouting();
     const [catalog, me] = await Promise.all([api("/api/catalog"), api("/api/me")]);
     state.catalog = catalog;
+    applyBlogFlag(me);
     state.user = me.user;
     if (await syncAccountLanguage(me.user)) { location.reload(); return; }
     if (me.user) restoreDeckFilters();

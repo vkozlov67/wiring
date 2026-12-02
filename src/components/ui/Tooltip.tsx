@@ -28,11 +28,12 @@ export function Tooltip({
     const place = () => {
       const anchor = wrap.getBoundingClientRect();
       const width = popover.offsetWidth;
-      const preferred = window.innerWidth <= 420 ? -12 : -16;
+      const viewportWidth = document.documentElement.clientWidth;
+      const preferred = viewportWidth <= 420 ? -12 : -16;
       // Invisible absolute children can still widen the document on iOS.
       // Keep both closed and open tooltips inside the viewport.
       const left = Math.max(16 - anchor.left,
-        Math.min(preferred, window.innerWidth - 16 - anchor.left - width));
+        Math.min(preferred, viewportWidth - 16 - anchor.left - width));
       const arrow = Math.max(10, Math.min(width - 10, anchor.width / 2 - left));
       setPosition((previous) => previous?.left === left && previous.arrow === arrow
         ? previous : { left, arrow });

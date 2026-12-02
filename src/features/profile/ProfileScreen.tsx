@@ -75,7 +75,7 @@ function makeDraft(user: ProfileUser, catalog: ProfileHostBridge["catalog"]): Dr
     job: valueOf(user.job),
     bio: valueOf(user.bio),
     communication: valueOf(user.communication),
-    specialConsent: !user.needs_special_consent,
+    specialConsent: false,
     neuro: tags.neuro,
     vibe: tags.vibe,
     intents,
@@ -270,7 +270,7 @@ function optionList(items: CatalogItem[] | undefined) {
   return (items || []).map((item) => ({ value: item.id, label: item.label }));
 }
 
-const profilePayload = (draft: Draft) => ({
+const profilePayload = (draft: Draft, publish: boolean) => ({
   name: draft.name.trim(),
   age: draft.age ? Number(draft.age) : null,
   city: draft.city.trim(),
@@ -287,7 +287,7 @@ const profilePayload = (draft: Draft) => ({
   seek_max_age: Number(draft.seekMaxAge || 99),
   seek_place: draft.seekPlace,
   prompts: draft.prompts,
-  special_data_consent: draft.specialConsent ? true : undefined,
+  special_data_consent: publish && draft.neuro.length > 0 && draft.specialConsent ? true : undefined,
 });
 
 function restoreDraft(host: ProfileHostBridge): { value: Draft; restored: boolean } {
@@ -299,6 +299,7 @@ function restoreDraft(host: ProfileHostBridge): { value: Draft; restored: boolea
     const stored = JSON.parse(raw);
     if (!stored || typeof stored !== "object" || Array.isArray(stored)) return { value: initial, restored: false };
     const entries = Object.entries(initial).map(([key, fallback]) => {
+      if (key === "specialConsent") return [key, fallback];
       const candidate = stored[key];
       const valid = key === "prompts"
         ? Array.isArray(candidate) && candidate.every((item: unknown) => item && typeof item === "object" && "id" in item && typeof item.id === "string" && "answer" in item && typeof item.answer === "string")
@@ -337,7 +338,7 @@ export function ProfileScreen({ host }: Props) {
     storage: () => localStorage,
     save: (value, publish) => {
       // Only the explicit NameEditor may rename; stale drafts/devices must not.
-      const { name, ...fields } = profilePayload(value);
+      const { name, ...fields } = profilePayload(value, publish);
       const payload = host.user.needs_profile_setup ? { ...fields, name } : fields;
       return host.api("/api/me", { method: "PATCH", body: JSON.stringify({ ...payload, draft: !publish }) });
     },
@@ -483,6 +484,12 @@ export function ProfileScreen({ host }: Props) {
     host.navigate(view);
   };
 
+  const traitsConsent = user.needs_special_consent && draft.neuro.length > 0 ? (
+    <Checkbox name="special_data_consent" checked={draft.specialConsent} onChange={(value) => setField("specialConsent", value)}>
+      {tr("Согласен(на) на обработку и показ выбранных особенностей")}
+    </Checkbox>
+  ) : null;
+
   if (user.needs_profile_setup) return (
     <div class={styles.root}>
       <AppHeader homeHref={host.hrefFor("home")} sectionTitle={tr("Заверши анкету")} />
@@ -494,6 +501,7 @@ export function ProfileScreen({ host }: Props) {
           <Input label={tr("Имя")} name="name" value={draft.name} error={errors.name} onInput={event => setField("name", event.currentTarget.value)} />
           <Input label={tr("Возраст")} name="age" type="number" min={18} max={99} value={draft.age} error={errors.age} onInput={event => setField("age", event.currentTarget.value)} />
           <PhotoManager compact host={host} user={user} onChange={next => { setUser(next); host.onUserUpdated(next); if (allPhotos(next).length || next.photo) setErrors(current => ({ ...current, photos: "" })); }} />
+          {traitsConsent}
           {errors.photos && <p class={styles.error}>{errors.photos}</p>}
           {serverError && <p class={styles.error} role="alert">{serverError}</p>}
           {saveState.phase === "error" && <p class={styles.error}>{saveState.error}</p>}
@@ -619,6 +627,7 @@ export function ProfileScreen({ host }: Props) {
             </section>
 
             <section class={styles.section}>
+              {traitsConsent}
               <TagPicker options={host.catalog.vibe || []} selected={draft.vibe} onChange={(value) => setField("vibe", value)} label={tr("Как ты устроен(а) и как тебе комфортнее общаться")} tone="vibe" />
               <TagPicker options={host.catalog.intents || []} selected={draft.intents} onChange={(value) => setField("intents", value)} label={tr("Зачем ты здесь — можно несколько сразу; формат общения решаете в переписке")} />
             </section>

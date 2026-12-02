@@ -4,7 +4,10 @@ use tokio_postgres::NoTls;
 
 const BASELINE:&str=include_str!("../schema/0001-baseline.sql");
 const ID:&str="rust_baseline_0001";
-const MIGRATIONS:[(&str,&str);1]=[("posts_0002",include_str!("../schema/0002-posts.sql"))];
+const MIGRATIONS:[(&str,&str);2]=[
+    ("posts_0002",include_str!("../schema/0002-posts.sql")),
+    ("app_settings_0003",include_str!("../schema/0003-app-settings.sql")),
+];
 
 pub(crate) async fn install()->Result<(),Box<dyn Error>> {
     let url=env::var("WIRING_SCHEMA_DATABASE_URL")?;

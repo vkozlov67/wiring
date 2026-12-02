@@ -11,6 +11,7 @@
 
   let consentGranted = false;
   let lastPage = "";
+  let stored = "";
   // Reset/verification tokens and other query values never belong in analytics.
   const pagePath = (path) => String(path || location.pathname).split(/[?#]/)[0];
 
@@ -61,7 +62,11 @@
 
   const loadAnalytics = () => {
     consentGranted = true;
-    if (hasGa) loadGa();
+    if (hasGa) {
+      window[`ga-disable-${gaId}`] = false;
+      if (window.__wiringAnalyticsLoaded) window.gtag("consent", "update", { analytics_storage: "granted" });
+      else loadGa();
+    }
     if (hasYm) loadYm();
     page();
     document.dispatchEvent(new Event("wiring:analytics-change"));
@@ -84,11 +89,13 @@
   const removeBanner = () => {
     const el = document.querySelector(".analytics-consent");
     if (!el) return;
+    if (el.contains(document.activeElement)) document.querySelector("[data-analytics-settings]")?.focus({ preventScroll: true });
     el.classList.add("closing");
     setTimeout(() => el.remove(), 220);
   };
 
   const setConsent = (value) => {
+    stored = value;
     try { localStorage.setItem(consentKey, value); } catch (_) {}
     document.cookie = `wiring-analytics-consent=${value === "granted" ? "granted" : "denied"}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
     removeBanner();
@@ -96,6 +103,10 @@
     else {
       consentGranted = false;
       lastPage = "";
+      if (hasGa && window.__wiringAnalyticsLoaded) {
+        window[`ga-disable-${gaId}`] = true;
+        window.gtag("consent", "update", { analytics_storage: "denied" });
+      }
       if (hasYm && window.__wiringMetrikaLoaded) {
         window.ym(Number(ymId), "destruct");
         window.__wiringMetrikaLoaded = false;
@@ -131,30 +142,41 @@
     );
   };
 
-  const showBanner = (afterRegistration = false) => {
+  const showBanner = (explicit = false) => {
     if (document.querySelector(".analytics-consent")) return;
-    if (!afterRegistration && isAuthPage()) return; // Don't block registration/login conversion
+    if (!explicit && isAuthPage()) return;
     const banner = document.createElement("aside");
     banner.className = "analytics-consent";
     banner.setAttribute("role", "dialog");
     const english = document.documentElement?.lang === "en";
-    banner.setAttribute("aria-label", english ? "Optional analytics" : "аналитика посещений");
+    banner.setAttribute("aria-label", english ? "Cookie settings" : "Настройки cookie");
     banner.innerHTML = `
       <div class="analytics-consent-content">
-        <p>${english ? "You can allow optional visit analytics, click and scroll maps. Page content is masked in session recordings; input values are not recorded." : "Можно разрешить необязательную аналитику посещений, карты кликов и прокрутки. Содержимое страниц маскируется в записях, значения полей не записываются."} <a href="/privacy" target="_blank" rel="noopener">${english ? "Learn more" : "Подробнее"}</a></p>
+        <p>${english ? "Essential cookies keep WIRING working. You can also allow analytics cookies to measure visits, clicks, and scrolling. Page content is masked in session recordings. Input values are not recorded." : "Необходимые cookie обеспечивают работу WIRING. Можно также разрешить аналитические cookie для статистики посещений, кликов и прокрутки. Содержимое страниц в записях скрыто. Значения полей не записываются."} <a href="/privacy" target="_blank" rel="noopener">${english ? "Learn more" : "Подробнее"}</a></p>
       </div>
       <div class="analytics-consent-actions">
-        <button type="button" class="ghost slim" data-analytics-deny>${english ? "Not now" : "Не сейчас"}</button>
-        <button type="button" class="solid slim" data-analytics-allow>${english ? "Allow" : "Разрешить"}</button>
+        <button type="button" class="ghost slim" data-analytics-deny>${english ? "Essential only" : "Только необходимые"}</button>
+        <button type="button" class="solid slim" data-analytics-allow>${english ? "Allow analytics" : "Разрешить аналитику"}</button>
       </div>
       <button type="button" class="analytics-consent-close" data-analytics-close aria-label="${english ? "Close" : "Закрыть"}">✕</button>`;
     document.body.appendChild(banner);
     banner.querySelector("[data-analytics-allow]").addEventListener("click", () => setConsent("granted"));
     banner.querySelector("[data-analytics-deny]").addEventListener("click", () => setConsent("denied"));
-    banner.querySelector("[data-analytics-close]").addEventListener("click", () => setConsent("denied"));
+    banner.querySelector("[data-analytics-close]").addEventListener("click", () => {
+      if (stored === "granted" || stored === "denied") removeBanner();
+      else setConsent("denied");
+    });
   };
 
-  let stored = "";
+  const settings = document.querySelector("[data-analytics-settings]");
+  if (settings) {
+    settings.hidden = false;
+    settings.addEventListener("click", () => {
+      showBanner(true);
+      document.querySelector("[data-analytics-deny]")?.focus();
+    });
+  }
+
   try { stored = localStorage.getItem(consentKey) || ""; } catch (_) {}
   if (stored === "granted" || stored === "denied") {
     document.cookie = `wiring-analytics-consent=${stored}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
