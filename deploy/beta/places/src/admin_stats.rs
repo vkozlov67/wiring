@@ -39,6 +39,21 @@ pub(crate) async fn dashboard(tx:&Transaction<'_>,now:i64,catalog:&Value,transla
           'device_visits_30d',(SELECT count(created_at) FROM device_visits WHERE created_at>=$1::bigint-2592000)
         )::text",&[&now]).await?;
     let mut stats:Value=serde_json::from_str(metrics.get(0))?;
+    if crate::site_settings::blog_deployed() {
+        let posts_readable: bool = tx.query_one(
+            "SELECT COALESCE(has_table_privilege(to_regclass('public.posts'), 'SELECT'), false)", &[],
+        ).await?.get(0);
+        if posts_readable {
+            let authors = tx.query_one("SELECT
+                count(DISTINCT p.user_id) FILTER (WHERE p.created_at >= $1::bigint - 2592000),
+                count(DISTINCT p.user_id)
+                FROM public.posts p JOIN users u ON u.id = p.user_id
+                WHERE p.deleted_at IS NULL AND COALESCE(u.deleted_at, 0) = 0
+                    AND COALESCE(u.is_seed, 0) = 0
+                    AND u.email NOT LIKE '%@wiring.guest' AND u.email <> 'demo@wiring.app'", &[&now]).await?;
+            stats["blog_authors"] = json!({"recent": authors.get::<_, i64>(0), "total": authors.get::<_, i64>(1)});
+        }
+    }
     for (key,sql) in [
         ("days","SELECT row_to_json(q)::text FROM (SELECT to_char(to_timestamp(created_at),'YYYY-MM-DD') AS day,
             count(*) FILTER(WHERE email NOT LIKE '%@wiring.guest' AND email<>'demo@wiring.app') AS real,

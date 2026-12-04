@@ -405,8 +405,10 @@ async fn admin_switch_hides_the_microblog() {
     let switch = |body: &'static str| api.request(Method::POST, "/admin/blog").header(header::COOKIE, &admin)
         .header(header::ORIGIN, api.origin()).header(header::CONTENT_TYPE, "application/x-www-form-urlencoded").body(body);
     expect(switch("enabled=1"), 302).await;
-    let open = expect(api.get("/admin").header(header::COOKIE, &admin), 200).await.text().await.unwrap();
+    let open = expect(api.get("/admin?lang=ru").header(header::COOKIE, &admin), 200).await.text().await.unwrap();
     assert!(open.contains("name=\"enabled\" value=\"1\" checked"), "switch starts on");
+    let authors = open.split_once("Авторы микроблога за 30 дней</div>").expect("microblog counter").1;
+    assert!(authors.trim_start().starts_with("<p>3 <span class=\"hint\">· за всё время 3</span></p>"));
     expect(switch("enabled=0"), 302).await;
     let hidden = api.get("/api/posts").header(header::COOKIE, &dev).send().await;
     let me = api.get("/api/me").header(header::COOKIE, &dev).send().await;

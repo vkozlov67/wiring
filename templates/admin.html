@@ -85,6 +85,12 @@
         </form>
         {% endif %}
       <div class="admin-grid">
+        {% if s.blog_authors %}
+        <div class="prompt-card">
+          <div class="q">{{ _("Авторы микроблога за 30 дней") }}</div>
+          <p>{{ s.blog_authors.recent }} <span class="hint">· {{ _("за всё время") }} {{ s.blog_authors.total }}</span></p>
+        </div>
+        {% endif %}
         <div class="prompt-card"><div class="q">{{ _("живые") }}</div><p>{{ s.users_real }}</p></div>
         <div class="prompt-card"><div class="q">{{ _("гости") }}</div><p>{{ s.users_guest }}</p></div>
         <div class="prompt-card"><div class="q">{{ _("сиды") }}</div><p>{{ s.users_seed }}</p></div>
