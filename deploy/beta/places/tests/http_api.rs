@@ -375,9 +375,11 @@ async fn microblog_publishes_lists_and_deletes_a_post() {
     let id = post["id"].as_i64().unwrap();
     assert_eq!(post["own"], true);
     let seen = json_response(api.get("/api/posts").header(header::COOKIE, &peer), 200).await;
+    assert_eq!(seen["months"], false);
     assert!(seen["posts"].as_array().unwrap().iter().any(|post| post["id"] == id && post["own"] == false));
     let author = user_id(&db, "dev").await;
     let own = json_response(api.get(&format!("/api/posts?author={author}")).header(header::COOKIE, &peer), 200).await;
+    assert_eq!(own["months"], true);
     assert!(own["posts"].as_array().unwrap().iter().any(|post| post["id"] == id));
     expect(api.delete(&format!("/api/posts/{id}")).header(header::COOKIE, &peer), 404).await;
     let removed = json_response(api.delete(&format!("/api/posts/{id}")).header(header::COOKIE, &dev), 200).await;

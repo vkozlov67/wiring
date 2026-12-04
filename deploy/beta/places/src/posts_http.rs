@@ -113,10 +113,7 @@ async fn read(tx: &tokio_postgres::Transaction<'_>, uid: i64, author: Option<i64
 
 async fn posts_outcome(tx: &tokio_postgres::Transaction<'_>, uid: i64, author: Option<i64>) -> TransactionResult<Outcome> {
     let posts = list(tx, uid, author).await?;
-    let months = match author {
-        Some(author) => crate::site_settings::wall_month_author(tx, author).await?,
-        None => false,
-    };
+    let months = author.is_some();
     Ok(Outcome::Posts { posts, months })
 }
 
