@@ -16,7 +16,7 @@ import {
 } from "@/components/ui";
 import { getErrorMessage } from "@/lib/get-error-message";
 import { isProfilePhotoFile, PROFILE_PHOTO_ACCEPT } from "@/lib/profile-photo-file";
-import { splitCatalogTags } from "@/lib/catalog-tags";
+import { applyNeuroToggle, splitCatalogTags } from "@/lib/catalog-tags";
 import { countryForCity, countrySelectOptions } from "@/lib/places";
 import { profileMenuAvatarUrl } from "@/lib/profile-photo";
 import type { CatalogItem, ProfileHostBridge, ProfilePhoto, ProfileUser } from "./types";
@@ -319,6 +319,7 @@ function restoreDraft(host: ProfileHostBridge): { value: Draft; restored: boolea
 
 export function ProfileScreen({ host }: Props) {
   const [user, setUser] = useState(host.user);
+  const needsSpecialConsent = useRef(host.user.needs_special_consent);
   const [initialDraft] = useState(() => restoreDraft(host));
   const [draft, setRenderedDraft] = useState(initialDraft.value);
   const [saveState, setSaveState] = useState<SaveState>({
@@ -336,11 +337,14 @@ export function ProfileScreen({ host }: Props) {
     initial: initialDraft.value,
     restored: initialDraft.restored,
     storage: () => localStorage,
-    save: (value, publish) => {
+    canSaveDraft: (value) => !needsSpecialConsent.current || value.neuro.length === 0,
+    save: async (value, publish) => {
       // Only the explicit NameEditor may rename; stale drafts/devices must not.
       const { name, ...fields } = profilePayload(value, publish);
       const payload = host.user.needs_profile_setup ? { ...fields, name } : fields;
-      return host.api("/api/me", { method: "PATCH", body: JSON.stringify({ ...payload, draft: !publish }) });
+      const response = await host.api("/api/me", { method: "PATCH", body: JSON.stringify({ ...payload, draft: !publish }) });
+      needsSpecialConsent.current = response.user.needs_special_consent;
+      return response;
     },
     onSaved: (response) => {
       setServerError("");
@@ -414,6 +418,9 @@ export function ProfileScreen({ host }: Props) {
     if (draft.name.trim().length < 2 || draft.name.trim().length > 32) next.name = tr("Имя: 2–32 символа");
     if (!draft.age || !Number.isInteger(Number(draft.age)) || Number(draft.age) < 18 || Number(draft.age) > 99) next.age = tr("Возраст: 18–99");
     if (!primaryPhoto && !user.photo) next.photos = tr("Нужно хотя бы одно фото");
+    if (user.needs_special_consent && draft.neuro.length && !draft.specialConsent) {
+      next.specialConsent = tr("нужно согласие на обработку и показ выбранных особенностей");
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -463,6 +470,7 @@ export function ProfileScreen({ host }: Props) {
     setBusy(true);
     try {
       await autosave.save(true);
+      autosave.start();
       host.toast(tr("сохранено"));
       if (host.user.needs_profile_setup) host.navigate("deck");
     } catch (caught) {
@@ -485,9 +493,12 @@ export function ProfileScreen({ host }: Props) {
   };
 
   const traitsConsent = user.needs_special_consent && draft.neuro.length > 0 ? (
-    <Checkbox name="special_data_consent" checked={draft.specialConsent} onChange={(value) => setField("specialConsent", value)}>
-      {tr("Согласен(на) на обработку и показ выбранных особенностей")}
-    </Checkbox>
+    <>
+      <Checkbox name="special_data_consent" checked={draft.specialConsent} onChange={(value) => setField("specialConsent", value)}>
+        {tr("Согласен(на) на обработку и показ выбранных особенностей")}
+      </Checkbox>
+      {errors.specialConsent && <p class={styles.error} role="alert">{errors.specialConsent}</p>}
+    </>
   ) : null;
 
   if (user.needs_profile_setup) return (
@@ -571,7 +582,7 @@ export function ProfileScreen({ host }: Props) {
               {saveState.phase === "idle" ? tr("Изменения сохраняются автоматически") :
                 saveState.phase === "saved" ? tr("Все изменения сохранены") :
                 saveState.phase === "saving" ? tr("Сохраняем…") :
-                saveState.phase === "waiting" ? (saveState.local ? tr("Изменения на устройстве · ждём сохранения на сервере") : tr("Изменения ещё не сохранены")) :
+                saveState.phase === "waiting" ? (traitsConsent ? tr("Подтверди согласие и нажми «Опубликовать в ленте», чтобы сохранить выбранные особенности") : saveState.local ? tr("Изменения на устройстве · ждём сохранения на сервере") : tr("Изменения ещё не сохранены")) :
                 saveState.local ? tr("Черновик на этом устройстве · на сервере не сохранён") : tr("Изменения не сохранены — оставь страницу открытой")}
             </p>
             {saveState.phase === "error" ? <>
@@ -627,7 +638,10 @@ export function ProfileScreen({ host }: Props) {
             </section>
 
             <section class={styles.section}>
+              <div class={styles.sectionTitle}><h2>{tr("Мои особенности")}</h2><span>{tr("по желанию")}</span></div>
+              <TagPicker options={host.catalog.neuro || []} selected={draft.neuro} onChange={(value) => setField("neuro", applyNeuroToggle(draft.neuro, value))} label={tr("Особенности — по желанию")} />
               {traitsConsent}
+              <p class={styles.disclaimer}>{tr("Диагнозы не проверяем: люди указывают их сами. Если заметим ложь, аккаунт может быть забанен.")}</p>
               <TagPicker options={host.catalog.vibe || []} selected={draft.vibe} onChange={(value) => setField("vibe", value)} label={tr("Как ты устроен(а) и как тебе комфортнее общаться")} tone="vibe" />
               <TagPicker options={host.catalog.intents || []} selected={draft.intents} onChange={(value) => setField("intents", value)} label={tr("Зачем ты здесь — можно несколько сразу; формат общения решаете в переписке")} />
             </section>

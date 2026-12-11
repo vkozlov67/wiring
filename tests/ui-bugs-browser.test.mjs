@@ -147,8 +147,8 @@ try{
  const consent=page.getByRole('checkbox',{name:'Согласен(на) на обработку и показ выбранных особенностей'});
  assert.equal(await consent.isChecked(),false);
  await consent.check();
- await page.waitForFunction(()=>window.test.calls.some(c=>c.path==='/api/me'&&JSON.parse(c.body).draft===true));
- assert.equal(await page.evaluate(()=>window.test.calls.some(c=>c.path==='/api/me'&&JSON.parse(c.body).special_data_consent)),false);
+ await page.getByRole('status').filter({hasText:'Подтверди согласие и нажми'}).waitFor();
+ assert.equal(await page.evaluate(()=>window.test.calls.some(c=>c.path==='/api/me')),false);
  await page.getByRole('button',{name:'Опубликовать в ленте',exact:true}).click();
  await page.waitForFunction(()=>window.test.calls.some(c=>c.path==='/api/me'&&JSON.parse(c.body).draft===false&&JSON.parse(c.body).special_data_consent===true));
  await open('chat');

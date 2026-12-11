@@ -13,13 +13,13 @@ const user = {
   id: 99, name: 'Локальный профиль', age: 29, city: 'Белград',
   gender: 'woman', looking_for: 'everyone', bio: 'Тестовая анкета',
   neuro: ['asd'], vibe: [], intents: ['friends'], photos: ['/fixture/profile.svg'], prompts: [],
-  plus: true, needs_profile: false, needs_special_consent: false,
+  plus: true, needs_profile: false, needs_special_consent: true,
   jev_feed_unlocked: true, jev_feed_beta: true, jev_feed_enabled: true, jev_feed_available: true,
 };
 const person = { ...user, bio: 'Строка один\nСтрока два', communication: 'Привет\nКак дела?', id: 2, name: 'Тестовый собеседник', neuro: ['asd', 'adhd'] };
 const catalog = {
   places: [{ country: 'Сербия', cities: ['Белград', ...Array.from({ length: 30 }, (_, i) => `Длинное название тестового города номер ${i + 1}`)] }],
-  neuro: [{ id: 'asd', label: 'РАС (ASD)' }, { id: 'adhd', label: 'СДВГ (ADHD)' }],
+  neuro: [{ id: 'asd', label: 'РАС (ASD)' }, { id: 'adhd', label: 'СДВГ (ADHD)' }, { id: 'audhd', label: 'AuDHD' }],
   vibe: [], intents: [{ id: 'friends', label: 'дружба' }, { id: 'dating', label: 'знакомства' }], prompts: [],
   genders: [{ id: 'woman', label: 'женщина' }], looking_for: [{ id: 'everyone', label: 'всех' }], limits: { photos: 6 },
 };
@@ -47,12 +47,19 @@ const server = createServer(async (req, res) => {
     calls.push({ path: url.pathname, method: req.method, body });
     let data = { ok: true };
     if (url.pathname === '/api/me') {
-      if (req.method === 'PATCH') Object.assign(user, JSON.parse(body));
+      if (req.method === 'PATCH') {
+        const patch = JSON.parse(body);
+        Object.assign(user, patch);
+        if (!patch.draft && patch.special_data_consent) user.needs_special_consent = false;
+      }
       data.user = user;
     } else if (url.pathname === '/api/catalog') data = { ok: true, ...catalog };
     else if (url.pathname === '/api/inbox') data = { ok: true, unread: 0, unread_chats: 0, likes_in: 0, notices: [] };
     else if (url.pathname === '/api/recommendations') data = {
-      ok: true, cards: [{ ...person, recommendation_reasons: [`Общая цель: ${user.intents.map(id => id === 'friends' ? 'дружба' : 'знакомства').join(', ')}`] }],
+      ok: true, cards: [{ ...person, recommendation_reasons: [
+        `Общая цель: ${user.intents.map(id => id === 'friends' ? 'дружба' : 'знакомства').join(', ')}`,
+        `Общие отметки о диагнозах: ${catalog.neuro.filter(item => user.neuro.includes(item.id) && person.neuro.includes(item.id)).map(item => item.label).join(', ')}`,
+      ] }],
       has_more: false, generation: 0, recommendation_source: 'taste',
     };
     else if (url.pathname === '/api/messages' && req.method === 'POST') {
@@ -141,8 +148,29 @@ if (process.env.FIXTURE_ONLY === '1') {
     assert.match(await page.getByRole('region', { name: 'Почему может подойти' }).innerText(), /дружба/);
     await page.locator('.tabbar a[data-nav=profile]').click();
     await page.getByRole('link', { name: 'Редактировать анкету', exact: true }).click();
-    assert.equal(await page.getByRole('heading', { name: 'Мои особенности', exact: true }).count(), 0);
-    assert.equal(await page.getByRole('button', { name: 'РАС (ASD)', exact: true }).count(), 0);
+    await page.getByRole('heading', { name: 'Мои особенности', exact: true }).waitFor();
+    const asd = page.getByRole('button', { name: 'РАС (ASD)', exact: true });
+    const adhd = page.getByRole('button', { name: 'СДВГ (ADHD)', exact: true });
+    const audhd = page.getByRole('button', { name: 'AuDHD', exact: true });
+    const consent = page.getByRole('checkbox', { name: 'Согласен(на) на обработку и показ выбранных особенностей' });
+    assert.equal(await asd.getAttribute('aria-pressed'), 'true');
+    assert.equal(await consent.isChecked(), false);
+    await audhd.click();
+    assert.equal(await asd.getAttribute('aria-pressed'), 'false');
+    await adhd.click();
+    assert.equal(await audhd.getAttribute('aria-pressed'), 'false');
+    await page.getByRole('status').filter({ hasText: 'Подтверди согласие и нажми' }).waitFor();
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await new Promise(resolve => setTimeout(resolve, 1600));
+    assert.equal(calls.some(call => call.path === '/api/me' && call.method === 'PATCH'), false);
+    await consent.check();
+    const publish = page.waitForResponse(response => response.url() === origin + '/api/me' &&
+      response.request().method() === 'PATCH' && response.request().postDataJSON().draft === false);
+    await page.getByRole('button', { name: 'Опубликовать в ленте', exact: true }).click();
+    const published = (await publish).request().postDataJSON();
+    assert.deepEqual(published.neuro, ['adhd']);
+    assert.equal(published.special_data_consent, true);
+    await consent.waitFor({ state: 'hidden' });
     await page.getByRole('button', { name: 'дружба', exact: true }).click();
     await page.getByRole('button', { name: 'знакомства', exact: true }).click();
     await page.waitForFunction(() => {
@@ -161,10 +189,12 @@ if (process.env.FIXTURE_ONLY === '1') {
     await page.getByRole('region', { name: 'Почему может подойти' }).waitFor();
     const reasons = await page.getByRole('region', { name: 'Почему может подойти' }).innerText();
     assert.match(reasons, /знакомства/);
-    assert.doesNotMatch(reasons, /дружба/);
+    assert.match(reasons, /СДВГ/);
+    assert.doesNotMatch(reasons, /дружба|РАС/);
     assert.equal(calls.filter(call => call.path === '/api/recommendations').length, previousLoads + 1);
 
     await page.goto(origin + '/me/edit');
+    assert.equal(await adhd.getAttribute('aria-pressed'), 'true');
     await page.locator('input[type=file][multiple]').setInputFiles({ name: 'crop.png', mimeType: 'image/png', buffer: png });
     const dialog = page.getByRole('dialog', { name: 'Кадр', exact: true });
     await dialog.waitFor();

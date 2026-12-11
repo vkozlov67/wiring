@@ -10,6 +10,7 @@ type Options<T, R> = {
   initial: T;
   restored: boolean;
   storage: () => Storage;
+  canSaveDraft?: (value: T) => boolean;
   save: (value: T, publish: boolean) => Promise<R>;
   onSaved: (response: R) => void;
   onState: (state: SaveState) => void;
@@ -55,13 +56,13 @@ export function createDraftAutosave<T, R>(options: Options<T, R>) {
   };
   const schedule = () => {
     cancelTimer();
-    if (disposed || revision === savedRevision) return;
+    if (disposed || revision === savedRevision || options.canSaveDraft?.(value) === false) return;
     timer = setTimeout(() => { void save().catch(() => {}); }, options.delay ?? 1400);
   };
 
   const save = (publish = false): Promise<R | undefined> => {
     cancelTimer();
-    if (disposed || (!publish && revision === savedRevision)) return Promise.resolve(undefined);
+    if (disposed || (!publish && (revision === savedRevision || options.canSaveDraft?.(value) === false))) return Promise.resolve(undefined);
     if (current?.revision === revision && current.publish === publish) return current.promise;
     const snapshot = value;
     const version = revision;
